@@ -212,6 +212,7 @@ const en = {
   pVerify: "Code checks every quote",
   pDecide: "Code sets every status",
   pWaiting: "Waiting",
+  seeEval: "See every case and how it is tested",
   injectTitle: "Reads like an instruction to an AI. Treated as client text only; it cannot change any status.",
   legendInject: "instruction to AI",
   // Manual add, why, remove
@@ -444,6 +445,7 @@ const hi: Record<StringKey, string> = {
   pVerify: "कोड हर उद्धरण जाँचता है",
   pDecide: "कोड हर स्थिति तय करता है",
   pWaiting: "बाकी",
+  seeEval: "हर केस और जाँच का तरीका देखें",
   injectTitle: "यह AI के लिए निर्देश जैसा लगता है। इसे सिर्फ़ क्लाइंट का टेक्स्ट माना गया; यह कोई स्थिति नहीं बदल सकता।",
   legendInject: "AI को निर्देश",
   addReq: "ज़रूरत जोड़ें",

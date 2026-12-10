@@ -246,9 +246,14 @@ export function PasteScreen({
               </motion.div>
             ))}
           </div>
-          <a href={`${REPO_URL}/blob/main/docs/EVALUATION.md`} target="_blank" rel="noreferrer" className="mt-6 inline-block text-[14px] font-medium text-ink-2 underline decoration-rule underline-offset-4 hover:text-ink">
-            {t("readNotes")}
-          </a>
+          <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2">
+            <a href="/evaluation" className="inline-flex h-10 items-center rounded-[10px] bg-ink px-4 text-[14px] font-semibold text-on-ink hover:bg-ink/90">
+              {t("seeEval")}
+            </a>
+            <a href={`${REPO_URL}/blob/main/docs/EVALUATION.md`} target="_blank" rel="noreferrer" className="text-[14px] font-medium text-ink-2 underline decoration-rule underline-offset-4 hover:text-ink">
+              {t("readNotes")}
+            </a>
+          </div>
         </div>
       </section>
 

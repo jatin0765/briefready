@@ -153,6 +153,7 @@ export async function runEval(opts: { apiKey?: string; model?: string; withPlain
           openP1Asked: `${plainRan.reduce((n, r) => n + r.plain!.openCovered, 0)} of ${plainRan.reduce((n, r) => n + r.plain!.openTotal, 0)}`,
         }
       : "not run",
+    results,
     perCase: results.map(
       (r) =>
         `${r.id} | ${r.mode}${r.model ? ` ${r.model}` : ""} | P1 ${r.br.correct}/5 ${P1_SLOTS.map((s) => `${s}:${r.br.status[s][0]}`).join(" ")}` +
