@@ -96,6 +96,8 @@ export interface Analysis {
   /** True when no deliverable (website, app...) is named at all. */
   insufficient: boolean;
   notices: string[];
+  /** Sentences that read like instructions to an AI (prompt-injection guard). */
+  injection?: { start: number; end: number; text: string }[];
   /** Why the model call failed, if it did (for the setup check; never shown to judges). */
   modelError?: string;
   ms: number;

@@ -1,3 +1,4 @@
+import { findInjection, INJECTION_CHECK, insideInjection } from "./injection";
 import { findVague } from "./lexicon";
 import { extractWithModel, ModelError, type ModelOutput } from "./model";
 import { detectProject, ruleItems } from "./rules";
@@ -183,6 +184,15 @@ export async function analyze(rawText: string, opts: AnalyzeOptions = {}): Promi
 
   if (mode === "rules") items = rules.map((r) => ({ ...r, values: extractValues(r.quote, opts.now) }));
 
+  // Prompt-injection guard: a requirement taken from a line that talks to the AI is never auto-Confirmed.
+  const injection = findInjection(text).filter((h) => inClient(h.start, h.end));
+  if (injection.length) {
+    items = items.map((i) => (insideInjection(injection, i.start, i.end) && !i.checks.includes(INJECTION_CHECK) ? { ...i, checks: [INJECTION_CHECK, ...i.checks] } : i));
+    notices.push(
+      `${injection.length === 1 ? "One line reads" : `${injection.length} lines read`} like instructions to an AI. ${injection.length === 1 ? "It was" : "They were"} treated as client text only: statuses are set by code, and requirements from ${injection.length === 1 ? "that line" : "those lines"} need your confirmation.`,
+    );
+  }
+
   // Drop duplicates: same slot and overlapping quote, keep the first.
   const deduped: Item[] = [];
   for (const it of items) {
@@ -205,6 +215,7 @@ export async function analyze(rawText: string, opts: AnalyzeOptions = {}): Promi
     clientSpeaker: client,
     insufficient,
     notices,
+    injection,
     modelError,
     ms: Date.now() - t0,
   };
