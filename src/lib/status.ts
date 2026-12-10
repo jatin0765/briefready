@@ -13,7 +13,11 @@ export interface ItemState {
 
 /** Status of one item: Confirmed only if verified, supported, unconditional and not vague. */
 export function itemState(item: Item, vague: VagueHit[]): ItemState {
-  const inside = vague.filter((v) => v.slot === item.slot && v.start >= item.start && v.end <= item.end);
+  // A vague word inside the item only makes it unclear if the item itself does not supply what the word needs
+  // ("premium and modern ... logo and brand colours (maroon and gold)" answers its own vague words).
+  const inside = vague.filter(
+    (v) => v.slot === item.slot && v.start >= item.start && v.end <= item.end && (v.needs === "decision" || !satisfies(v.needs, [item], v)),
+  );
   if (item.userConfirmed) return { status: "confirmed", tags: item.polarity === "exclude" ? ["excluded"] : [], vague: inside };
   const tags: ItemTag[] = [];
   if (item.checks.length) tags.push("check");

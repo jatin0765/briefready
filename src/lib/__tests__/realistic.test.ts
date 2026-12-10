@@ -27,6 +27,28 @@ Maybe later we will add a blog for recipes, but not now.
 Thanks,
 Arjun Mehta`;
 
+describe("one quote that holds both a vague word and its reference (AI mode, 11 Dec)", () => {
+  test("design stays confirmed when the same quote names logo and colours", async () => {
+    const a = await analyze(EMAIL, { now: NOW });
+    const q = "The design should feel premium and modern, something like a five-star hotel website. We have a logo and brand colours (maroon and gold).";
+    const start = EMAIL.indexOf(q);
+    expect(start).toBeGreaterThan(-1);
+    const base = a.items.find((i) => i.slot === "design")!;
+    const item = { ...base, quote: q, statement: q, start, end: start + q.length, checks: [], condition: "none" as const };
+    const items = [...a.items.filter((i) => i.slot !== "design"), item];
+    const vague = findVague(EMAIL);
+    const r = computeReview(items, vague);
+    expect(r.slots.find((s) => s.id === "design")!.status).toBe("confirmed");
+  });
+
+  test("a vague word with no reference anywhere still stays unclear", async () => {
+    const t = "We want a modern website.";
+    const a = await analyze(t, { now: NOW });
+    const r = computeReview(a.items, a.vague);
+    expect(r.slots.find((s) => s.id === "design")!.status).not.toBe("confirmed");
+  });
+});
+
 describe("long restaurant e-mail (rule check)", () => {
   test("describing today's broken site is not an exclusion", async () => {
     const a = await analyze(EMAIL, { now: NOW });
