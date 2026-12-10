@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { analyze } from "@/lib/analyze";
-import { DEFAULT_MODEL } from "@/lib/model";
+import { coolingModels, DEFAULT_MODEL } from "@/lib/model";
 import { SAMPLES } from "@/lib/samples";
 import { computeReview, itemState } from "@/lib/status";
 
@@ -17,7 +17,8 @@ export async function GET(request: Request) {
   const ping = params.get("ping") === "1";
   const sample = SAMPLES.find((s) => s.id === params.get("sample"));
   if ((!ping && !sample) || !configured) {
-    return Response.json({ ok: true, modelConfigured: configured, model });
+    // Cool-downs are per server instance, so this shows what the instance answering this request knows.
+    return Response.json({ ok: true, modelConfigured: configured, model, coolingDown: coolingModels() });
   }
   const text = sample
     ? params.get("reply") === "1" && sample.reply

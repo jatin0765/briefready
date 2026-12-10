@@ -121,6 +121,9 @@ test("an amount after a month is not read as a day", async () => {
   expect(findDates("Live by 20 January 2027.", new Date("2026-12-10"))[0].iso).toBe("2027-01-20");
   // A two-digit year is not taken as stated (it was read as 2020).
   expect(findDates("Launch 20 January 20", new Date("2026-12-10"))[0]?.hasYear ?? false).toBe(false);
+  // Relative deadlines carry their year.
+  expect(findDates("Deadline is next week", new Date("2026-12-10"))[0].hasYear).toBe(true);
+  expect(findDates("We need it by tomorrow", new Date("2026-12-10"))[0].hasYear).toBe(true);
 });
 
 test("emoji before a quote do not shift its offsets", () => {

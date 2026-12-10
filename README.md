@@ -181,7 +181,7 @@ The endpoint streams these steps as NDJSON when the client sends `Accept: applic
 | **Templates for the brief and questions** | A generated brief can drift from the evidence. Templates fill only from Confirmed items, so nothing unconfirmed appears. |
 | **Rule check alongside the model** | Deterministic rules catch amounts, dates and page counts reliably, keep the app working with no model, and act as a recall guard. |
 | **One model call per review** | Keeps a review at about 3 to 6 seconds and about ₹2. An extra model "judge" step was dropped because the code check already blocks added details. |
-| **Model fallback chain** | Free-tier models are sometimes busy. Falling back keeps the AI path available more often; the rule check covers the rest. |
+| **Model fallback chain with cool-down** | Free-tier models are sometimes busy or out of quota. Falling back keeps the AI path available more often. A model that returns "quota used up" is skipped until Google's daily reset (midnight Pacific time), and a busy one for 20 seconds, so reviews do not wait on calls that will fail; the rule check covers the rest. `GET /api/health` lists models that are cooling down. |
 | **No database** | Nothing to secure or delete. The last review is kept only in the user's own browser. |
 | **Pure status functions shared by server and browser** | Edits and overrides recompute instantly and identically to the server. |
 | **Every status explains itself** | `explain.ts` mirrors the status rules and lists each check with its result. A test runs it on every item of every sample, evaluation case and 120 random requests: a Confirmed item never shows a failed check, an Unclear one always shows at least one. |
@@ -201,7 +201,7 @@ The endpoint streams these steps as NDJSON when the client sends `Accept: applic
 | Motion (for React) | 15.0.2 | Springs, layout animations, 3D scene, tile flips |
 | Zod | 4.6.7 | Validates every model response |
 | chrono-node | 2.10.3 | Date parsing (keeps whether a year was stated) |
-| Vitest | 5.1.2 | 58 tests in 5 files: engine, evaluation, prompt injection, manual add and explanations, seeded fuzz tests |
+| Vitest | 5.1.2 | 61 tests in 6 files: engine, evaluation, prompt injection, manual add and explanations, model cool-down, seeded fuzz tests |
 | axe-core | 4.14.1 | Accessibility audit (WCAG 2.1 A and AA) of 10 screens, light and dark |
 | GitHub Actions | | CI: type check, lint, tests and a production build on every push |
 | Fontsource: Newsreader, Hanken Grotesk, Noto Sans Devanagari | 5.3 | Self-hosted fonts, including Hindi |
@@ -230,7 +230,7 @@ Ten requests (bakery, one-liner, Hinglish, chat, clinic, photographer, coaching,
 
 | What | How | Result |
 | --- | --- | --- |
-| Unit and integration tests | `npm test` (Vitest), run by CI on every push | 58 passing |
+| Unit and integration tests | `npm test` (Vitest), run by CI on every push | 61 passing |
 | Seeded fuzz tests | Random requests mixing English, Hindi, Hinglish, emoji, ₹ amounts, curly quotes and zero-width characters: quotes must be found with exact offsets, invented words never match, added numbers always fail, the whole pipeline never throws | Found and fixed 4 real bugs: emoji shifted highlight offsets; "January 1.5L" read as 1 January; "January 2027" written as 1 January 2027; "20 January 20" read as the year 2020 |
 | Prompt injection | 8 English and Hinglish attack lines must be caught; samples and the 10 evaluation cases must raise no false alarm; a model that obeys the attack still cannot confirm anything | Passing |
 | Accessibility | `npm run a11y` (axe-core, WCAG 2.1 A and AA) on home, review, add dialog, brief and evaluation, light and dark | 0 violations after fixing contrast and two accessible names |
@@ -312,7 +312,7 @@ cd briefready
 npm install
 cp .env.example .env.local   # add GEMINI_API_KEY (optional)
 npm run dev                  # http://localhost:3000
-npm test                     # 58 tests
+npm test                     # 61 tests
 npm run typecheck && npm run lint
 npm run a11y                 # needs the app running on port 3100 and Python Playwright
 ```

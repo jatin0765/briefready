@@ -195,8 +195,13 @@ export async function analyze(rawText: string, opts: AnalyzeOptions = {}): Promi
       const msg = e instanceof ModelError ? e.message : e instanceof Error ? e.message : "unknown";
       console.error("[analyze] model failed, using rules:", msg);
       modelError = msg.replace(/AIza[\w-]{10,}/g, "[key]").slice(0, 400);
-      notices.push("The AI model did not respond, so this review uses the rule check only.");
-      emit({ step: "model", state: "warn", detail: "No model answered in time: using the rule check only" });
+      const quota = /quota used up|RESOURCE_EXHAUSTED|\b429\b|quota/i.test(msg);
+      notices.push(
+        quota
+          ? "The AI model's free quota is used up for now, so this review uses the rule check only. Every check below still applies."
+          : "The AI model did not respond, so this review uses the rule check only.",
+      );
+      emit({ step: "model", state: "warn", detail: quota ? "AI free quota used up for now: using the rule check only" : "No model answered in time: using the rule check only" });
       mode = "rules";
       items = [];
     }

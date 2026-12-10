@@ -103,6 +103,43 @@ export class ModelError extends Error {}
 export const FALLBACK_MODELS = ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"];
 
 const BUSY = /\b(503|429)\b|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded|quota|timed out/i;
+const QUOTA = /\b429\b|RESOURCE_EXHAUSTED|quota/i;
+
+/**
+ * Cool-down per model, kept in this server instance's memory. A model that is out of quota or busy is
+ * skipped until it can answer again, so a review does not wait on calls that are certain to fail.
+ */
+const coolUntil = new Map<string, { until: number; why: "day" | "minute" | "busy" }>();
+
+/** Milliseconds until the next midnight in California, when Gemini's daily quotas reset. */
+function msToPacificMidnight(now = Date.now()): number {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(new Date(now));
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0) % 24;
+  const elapsed = (get("hour") * 3600 + get("minute") * 60 + get("second")) * 1000;
+  return Math.max(60_000, 86_400_000 - elapsed);
+}
+
+/** How long to leave a model alone after an error, or 0 to keep trying it. */
+export function coolDownFor(error: string, now = Date.now()): { ms: number; why: "day" | "minute" | "busy" } | null {
+  if (QUOTA.test(error)) {
+    if (/PerDay|per day|daily/i.test(error)) return { ms: msToPacificMidnight(now), why: "day" };
+    const retry = /retry in ([\d.]+)\s*s/i.exec(error) ?? /"retryDelay":\s*"([\d.]+)s"/i.exec(error);
+    return { ms: Math.min(5 * 60_000, Math.max(10_000, retry ? Number(retry[1]) * 1000 : 60_000)), why: "minute" };
+  }
+  if (/\b503\b|UNAVAILABLE|high demand|overloaded/i.test(error)) return { ms: 20_000, why: "busy" };
+  return null;
+}
+
+/** Models that are cooling down right now, with the reason (for the setup check). */
+export function coolingModels(now = Date.now()): { model: string; seconds: number; why: string }[] {
+  return [...coolUntil.entries()].filter(([, v]) => v.until > now).map(([model, v]) => ({ model, seconds: Math.round((v.until - now) / 1000), why: v.why }));
+}
+
+const WHY: Record<"day" | "minute" | "busy", string> = {
+  day: "free quota used up for today",
+  minute: "rate limit, cooling down",
+  busy: "busy, cooling down",
+};
 const FATAL = /API key|PERMISSION_DENIED|UNAUTHENTICATED/i;
 
 /** Structured call validated with Zod. Retries once on bad output, then moves to the next model when busy. */
@@ -128,6 +165,12 @@ export async function extractWithModel(opts: {
   const errors: string[] = [];
   let attempts = 0;
   for (const model of chain) {
+    const cool = coolUntil.get(model);
+    if (cool && cool.until > Date.now()) {
+      errors.push(`${model}: skipped (${WHY[cool.why]})`);
+      opts.onAttempt?.(model, `${model} skipped: ${WHY[cool.why]}`);
+      continue;
+    }
     let lastError = "";
     let useThinking = true;
     for (let attempt = 1; attempt <= 2; attempt++) {
@@ -161,8 +204,10 @@ export async function extractWithModel(opts: {
       errors.push(`${model} #${attempt}: ${lastError}`);
       console.error(`[model] ${model} attempt ${attempt} failed:`, lastError);
       if (FATAL.test(lastError)) throw new ModelError(errors.join(" | "));
+      const cd = coolDownFor(lastError);
+      if (cd) coolUntil.set(model, { until: Date.now() + cd.ms, why: cd.why });
       if (BUSY.test(lastError)) {
-        opts.onAttempt?.(model, `${model} is busy, trying the next model`);
+        opts.onAttempt?.(model, cd?.why === "day" ? `${model}: ${WHY.day}, trying the next model` : `${model} is busy, trying the next model`);
         await new Promise((r) => setTimeout(r, 400));
         break; // try the next model
       }

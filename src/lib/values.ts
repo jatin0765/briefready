@@ -97,8 +97,9 @@ export function findDates(text: string, ref: Date = new Date()): DateValue[] {
     .map((r) => {
       const d = r.start.date();
       const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      // Only a four-digit year counts as stated: "20 January 20" could be read as 2020, which the client did not mean.
-      const hasYear = r.start.isCertain("year") && /(?<!\d)(?:19|20)\d{2}(?!\d)/.test(r.text);
+      // A year counts as stated if it is written in four digits, or the date is relative ("next week", "tomorrow").
+      // A two-digit year ("20 January 20") does not: it was read as 2020, which the client did not mean.
+      const hasYear = r.start.isCertain("year") && (/(?<!\d)(?:19|20)\d{2}(?!\d)/.test(r.text) || !/\d/.test(r.text));
       return { text: r.text, hasYear, hasDay: r.start.isCertain("day"), iso };
     });
 }
