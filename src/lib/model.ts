@@ -1,4 +1,4 @@
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { z } from "zod";
 import { SLOTS, SLOT_IDS } from "./slots";
 
@@ -106,17 +106,20 @@ export async function extractWithModel(opts: {
           systemInstruction: SYSTEM_PROMPT,
           responseMimeType: "application/json",
           responseJsonSchema: JSON_SCHEMA,
-          maxOutputTokens: 4096,
+          maxOutputTokens: 8192,
+          // Low thinking keeps a review fast. The retry drops it in case a model does not accept it.
+          ...(attempt === 1 ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
         },
       });
-      const res = await withTimeout(call, opts.timeoutMs ?? 25_000);
+      const res = await withTimeout(call, opts.timeoutMs ?? 22_000);
       const raw = res.text ?? "";
       const parsed = ModelOutput.safeParse(JSON.parse(raw));
       if (parsed.success) return { output: parsed.data, model, attempts: attempt };
       lastError = parsed.error.issues.slice(0, 3).map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
     } catch (e) {
       lastError = e instanceof Error ? e.message.slice(0, 200) : "unknown error";
-      if (/API key|PERMISSION_DENIED|UNAUTHENTICATED|not found|NOT_FOUND/i.test(lastError)) break;
+      console.error(`[model] attempt ${attempt} failed:`, lastError);
+      if (/API key|PERMISSION_DENIED|UNAUTHENTICATED|NOT_FOUND|is not found/i.test(lastError)) break;
     }
   }
   throw new ModelError(lastError);
