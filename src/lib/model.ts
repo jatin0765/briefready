@@ -103,7 +103,7 @@ export class ModelError extends Error {}
 export const FALLBACK_MODELS = ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"];
 
 const BUSY = /\b(503|429)\b|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded|quota|timed out/i;
-const QUOTA = /\b429\b|RESOURCE_EXHAUSTED|quota/i;
+const QUOTA = /\b429\b|RESOURCE_EXHAUSTED|quota|rate limit reached/i;
 
 /**
  * Cool-down per model, kept in this server instance's memory. A model that is out of quota or busy is
@@ -121,13 +121,22 @@ function msToPacificMidnight(now = Date.now()): number {
 
 /** How long to leave a model alone after an error, or 0 to keep trying it. */
 export function coolDownFor(error: string, now = Date.now()): { ms: number; why: "day" | "minute" | "busy" } | null {
+  const m = /(?:retry|try again) in (?:(\d+)h)?(?:(\d+)m)?([\d.]+)s/i.exec(error) ?? /"retryDelay":\s*"()()([\d.]+)s"/i.exec(error);
+  const retryMs = m ? ((Number(m[1] || 0) * 60 + Number(m[2] || 0)) * 60 + Number(m[3])) * 1000 : null;
   if (QUOTA.test(error)) {
-    if (/PerDay|per day|daily/i.test(error)) return { ms: msToPacificMidnight(now), why: "day" };
-    const retry = /retry in ([\d.]+)\s*s/i.exec(error) ?? /"retryDelay":\s*"([\d.]+)s"/i.exec(error);
-    return { ms: Math.min(5 * 60_000, Math.max(10_000, retry ? Number(retry[1]) * 1000 : 60_000)), why: "minute" };
+    // Gemini names its daily quota "...PerDay..." and resets it at midnight Pacific time.
+    if (/PerDay/.test(error)) return { ms: msToPacificMidnight(now), why: "day" };
+    const daily = /per day|daily|\bRPD\b|\bTPD\b/i.test(error);
+    if (daily) return { ms: Math.max(60_000, retryMs ?? msToPacificMidnight(now)), why: "day" };
+    return { ms: Math.min(5 * 60_000, Math.max(10_000, retryMs ?? 60_000)), why: "minute" };
   }
   if (/\b503\b|UNAVAILABLE|high demand|overloaded/i.test(error)) return { ms: 20_000, why: "busy" };
   return null;
+}
+
+/** For tests: forget every cool-down. */
+export function resetCoolDowns() {
+  coolUntil.clear();
 }
 
 /** Models that are cooling down right now, with the reason (for the setup check). */
@@ -142,10 +151,102 @@ const WHY: Record<"day" | "minute" | "busy", string> = {
 };
 const FATAL = /API key|PERMISSION_DENIED|UNAUTHENTICATED/i;
 
-/** Structured call validated with Zod. Retries once on bad output, then moves to the next model when busy. */
-export async function extractWithModel(opts: {
+/** A second, OpenAI-compatible provider (Groq by default) used when every Gemini model is out of quota or busy. */
+export interface FallbackConfig {
   apiKey: string;
+  baseUrl: string;
+  models: string[];
+  /** Shown on screen, e.g. "Groq". */
+  name: string;
+}
+
+/** Read the fallback provider from the environment. FALLBACK_API_KEY alone is enough for Groq. */
+export function fallbackConfig(env: Record<string, string | undefined> = process.env): FallbackConfig | null {
+  const apiKey = env.FALLBACK_API_KEY?.trim();
+  if (!apiKey) return null;
+  const baseUrl = (env.FALLBACK_BASE_URL?.trim() || "https://api.groq.com/openai/v1").replace(/\/+$/, "");
+  const models = (env.FALLBACK_MODELS?.trim() || "openai/gpt-oss-120b,openai/gpt-oss-20b,qwen/qwen3.8-27b")
+    .split(",")
+    .map((m) => m.trim())
+    .filter(Boolean);
+  const host = (() => {
+    try {
+      return new URL(baseUrl).hostname;
+    } catch {
+      return "";
+    }
+  })();
+  const name = env.FALLBACK_NAME?.trim() || (host.includes("groq") ? "Groq" : host.includes("openrouter") ? "OpenRouter" : host.includes("github") ? "GitHub Models" : host || "fallback");
+  return { apiKey, baseUrl, models, name };
+}
+
+/** The same schema in strict form: every object closed, every property required. */
+function strictSchema(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(strictSchema);
+  if (!node || typeof node !== "object") return node;
+  const o = { ...(node as Record<string, unknown>) };
+  delete o.description;
+  if (o.type === "object" && o.properties) {
+    o.properties = Object.fromEntries(Object.entries(o.properties as Record<string, unknown>).map(([k, v]) => [k, strictSchema(v)]));
+    o.required = Object.keys(o.properties as object);
+    o.additionalProperties = false;
+  }
+  if (o.items) o.items = strictSchema(o.items);
+  return o;
+}
+const STRICT_SCHEMA = strictSchema(JSON_SCHEMA);
+
+/** One call to an OpenAI-compatible chat completions endpoint with a strict JSON schema. Returns the JSON text. */
+async function callCompatible(cfg: FallbackConfig, model: string, system: string, user: string, timeoutMs: number): Promise<string> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${cfg.baseUrl}/chat/completions`, {
+      method: "POST",
+      signal: ctrl.signal,
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${cfg.apiKey}` },
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: user },
+        ],
+        temperature: 0.2,
+        max_completion_tokens: 4096,
+        response_format: { type: "json_schema", json_schema: { name: "requirements", strict: true, schema: STRICT_SCHEMA } },
+        // GPT-OSS models reason before answering; low effort keeps a review fast, and the reasoning text is not needed.
+        ...(/gpt-oss/i.test(model) ? { reasoning_effort: "low", include_reasoning: false } : {}),
+      }),
+    });
+    const body = await res.text();
+    if (!res.ok) throw new Error(`${res.status} ${body.slice(0, 400)}`);
+    const data = JSON.parse(body) as { choices?: { message?: { content?: string | null } }[] };
+    const content = data.choices?.[0]?.message?.content;
+    if (!content) throw new Error("empty answer");
+    return content;
+  } catch (e) {
+    if (e instanceof Error && e.name === "AbortError") throw new Error(`timed out after ${timeoutMs / 1000}s`);
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+interface Step {
+  provider: "gemini" | "compat";
+  model: string;
+  /** Shown on screen and used as the cool-down key. */
+  label: string;
+}
+
+/**
+ * Structured call validated with Zod. Tries the Gemini models in order, then the fallback provider's models.
+ * Each model gets one retry on invalid output; a busy or out-of-quota model is cooled down and skipped.
+ */
+export async function extractWithModel(opts: {
+  apiKey?: string;
   model?: string;
+  fallback?: FallbackConfig | null;
   text: string;
   clientName: string | null;
   timeoutMs?: number;
@@ -153,9 +254,13 @@ export async function extractWithModel(opts: {
   /** Called before each model attempt, and when a model is skipped. */
   onAttempt?: (model: string, note: string) => void;
 }): Promise<{ output: ModelOutput; model: string; attempts: number }> {
-  const ai = new GoogleGenAI({ apiKey: opts.apiKey });
+  const ai = opts.apiKey ? new GoogleGenAI({ apiKey: opts.apiKey }) : null;
   const primary = opts.model || DEFAULT_MODEL;
-  const chain = [primary, ...FALLBACK_MODELS.filter((m) => m !== primary)];
+  const steps: Step[] = [
+    ...(ai ? [primary, ...FALLBACK_MODELS.filter((m) => m !== primary)].map((m): Step => ({ provider: "gemini", model: m, label: m })) : []),
+    ...(opts.fallback ? opts.fallback.models.map((m): Step => ({ provider: "compat", model: m, label: `${m} via ${opts.fallback!.name}` })) : []),
+  ];
+  if (!steps.length) throw new ModelError("no model configured");
   const who = opts.clientName
     ? `This is a chat. The client is "${opts.clientName}". Only extract from the client's lines.`
     : "The whole text is from the client.";
@@ -164,11 +269,12 @@ export async function extractWithModel(opts: {
 
   const errors: string[] = [];
   let attempts = 0;
-  for (const model of chain) {
-    const cool = coolUntil.get(model);
+  for (const step of steps) {
+    const { model, label } = step;
+    const cool = coolUntil.get(label);
     if (cool && cool.until > Date.now()) {
-      errors.push(`${model}: skipped (${WHY[cool.why]})`);
-      opts.onAttempt?.(model, `${model} skipped: ${WHY[cool.why]}`);
+      errors.push(`${label}: skipped (${WHY[cool.why]})`);
+      opts.onAttempt?.(label, `${label} skipped: ${WHY[cool.why]}`);
       continue;
     }
     let lastError = "";
@@ -177,42 +283,52 @@ export async function extractWithModel(opts: {
       const left = deadline - Date.now();
       if (left < 3_000) throw new ModelError(errors.concat("out of time").join(" | "));
       attempts++;
-      opts.onAttempt?.(model, attempt === 1 ? `Asking ${model}` : `Asking ${model} again (the first answer was not valid)`);
+      opts.onAttempt?.(label, attempt === 1 ? `Asking ${label}` : `Asking ${label} again (the first answer was not valid)`);
       try {
         const contents = lastError && !BUSY.test(lastError)
           ? `${user}\n\nYour previous answer was invalid (${lastError}). Return valid JSON that follows the schema.`
           : user;
-        const call = ai.models.generateContent({
-          model,
-          contents,
-          config: {
-            systemInstruction: SYSTEM_PROMPT,
-            responseMimeType: "application/json",
-            responseJsonSchema: JSON_SCHEMA,
-            maxOutputTokens: 8192,
-            // Low thinking keeps a review fast. Dropped if a model does not accept it.
-            ...(useThinking ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
-          },
-        });
-        const res = await withTimeout(call, Math.min(opts.timeoutMs ?? 20_000, left));
-        const parsed = ModelOutput.safeParse(JSON.parse(res.text ?? ""));
-        if (parsed.success) return { output: parsed.data, model, attempts };
+        const timeout = Math.min(opts.timeoutMs ?? 20_000, left);
+        let raw: string;
+        if (step.provider === "gemini") {
+          const call = ai!.models.generateContent({
+            model,
+            contents,
+            config: {
+              systemInstruction: SYSTEM_PROMPT,
+              responseMimeType: "application/json",
+              responseJsonSchema: JSON_SCHEMA,
+              maxOutputTokens: 8192,
+              // Low thinking keeps a review fast. Dropped if a model does not accept it.
+              ...(useThinking ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
+            },
+          });
+          raw = (await withTimeout(call, timeout)).text ?? "";
+        } else {
+          raw = await callCompatible(opts.fallback!, model, SYSTEM_PROMPT, contents, timeout);
+        }
+        const parsed = ModelOutput.safeParse(JSON.parse(raw));
+        if (parsed.success) return { output: parsed.data, model: label, attempts };
         lastError = parsed.error.issues.slice(0, 3).map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
       } catch (e) {
-        lastError = e instanceof Error ? e.message.slice(0, 300) : "unknown error";
+        lastError = e instanceof Error ? e.message.slice(0, 400) : "unknown error";
       }
-      errors.push(`${model} #${attempt}: ${lastError}`);
-      console.error(`[model] ${model} attempt ${attempt} failed:`, lastError);
-      if (FATAL.test(lastError)) throw new ModelError(errors.join(" | "));
+      errors.push(`${label} #${attempt}: ${lastError}`);
+      console.error(`[model] ${label} attempt ${attempt} failed:`, lastError);
+      if (FATAL.test(lastError) || /\b401\b|invalid api key|invalid_api_key/i.test(lastError)) {
+        // A bad key for this provider: leave its models alone for a while and try the other provider.
+        for (const s of steps) if (s.provider === step.provider) coolUntil.set(s.label, { until: Date.now() + 10 * 60_000, why: "busy" });
+        break;
+      }
       const cd = coolDownFor(lastError);
-      if (cd) coolUntil.set(model, { until: Date.now() + cd.ms, why: cd.why });
+      if (cd) coolUntil.set(label, { until: Date.now() + cd.ms, why: cd.why });
       if (BUSY.test(lastError)) {
-        opts.onAttempt?.(model, cd?.why === "day" ? `${model}: ${WHY.day}, trying the next model` : `${model} is busy, trying the next model`);
-        await new Promise((r) => setTimeout(r, 400));
+        opts.onAttempt?.(label, cd?.why === "day" ? `${label}: ${WHY.day}, trying the next model` : `${label} is busy, trying the next model`);
+        await new Promise((r) => setTimeout(r, 300));
         break; // try the next model
       }
       if (/thinking/i.test(lastError)) useThinking = false;
-      if (/not found|NOT_FOUND|not supported/i.test(lastError)) break;
+      if (/not found|NOT_FOUND|not supported|model_not_found|does not exist|decommissioned/i.test(lastError)) break;
     }
   }
   throw new ModelError(errors.join(" | "));

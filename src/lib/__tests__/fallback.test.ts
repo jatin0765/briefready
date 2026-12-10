@@ -1,0 +1,87 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { analyze } from "../analyze";
+import { coolDownFor, coolingModels, fallbackConfig, resetCoolDowns } from "../model";
+import { computeReview } from "../status";
+
+const NOW = new Date("2026-12-10T12:00:00+05:30");
+const TEXT = "Hi, we run a coaching centre in Haridwar and need a website. Budget is ₹30,000. Write to me at owner@example.com.";
+const ANSWER = {
+  deliverable_named: true,
+  items: [
+    { slot: "goal", statement: "Website for a coaching centre in Haridwar", quote: "we run a coaching centre in Haridwar and need a website", polarity: "include", condition: "none" },
+    { slot: "budget", statement: "Budget ₹30,000", quote: "Budget is ₹30,000", polarity: "include", condition: "none" },
+    { slot: "deadline", statement: "Live by 1 March 2027", quote: "by 1 March 2027", polarity: "include", condition: "none" },
+  ],
+  vague_terms: [],
+};
+const ok = (content: unknown) => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(content) } }] }), { status: 200 });
+const cfg = fallbackConfig({ FALLBACK_API_KEY: "test-key" })!;
+
+beforeEach(() => resetCoolDowns());
+afterEach(() => vi.unstubAllGlobals());
+
+describe("second provider (OpenAI-compatible, Groq by default)", () => {
+  test("configuration: a key alone means Groq with three models", () => {
+    expect(cfg.name).toBe("Groq");
+    expect(cfg.baseUrl).toBe("https://api.groq.com/openai/v1");
+    expect(cfg.models[0]).toBe("openai/gpt-oss-120b");
+    expect(fallbackConfig({})).toBeNull();
+  });
+
+  test("used when there is no Gemini key; the same verification applies; strict schema; masked text", async () => {
+    const calls: { url: string; body: Record<string, unknown>; auth: string }[] = [];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      calls.push({ url, body: JSON.parse(String(init.body)), auth: new Headers(init.headers).get("authorization") ?? "" });
+      return ok(ANSWER);
+    });
+    const a = await analyze(TEXT, { now: NOW, fallback: cfg });
+    expect(a.mode).toBe("model");
+    expect(a.model).toBe("openai/gpt-oss-120b via Groq");
+    expect(calls[0].url).toBe("https://api.groq.com/openai/v1/chat/completions");
+    expect(calls[0].auth).toBe("Bearer test-key");
+    const rf = calls[0].body.response_format as { json_schema: { strict: boolean; schema: { additionalProperties: boolean; required: string[] } } };
+    expect(rf.json_schema.strict).toBe(true);
+    expect(rf.json_schema.schema.additionalProperties).toBe(false);
+    expect(rf.json_schema.schema.required).toEqual(["deliverable_named", "items", "vague_terms"]);
+    expect(calls[0].body.reasoning_effort).toBe("low");
+    const userMsg = (calls[0].body.messages as { content: string }[])[1].content;
+    expect(userMsg).toContain("[email]");
+    expect(userMsg).not.toContain("owner@example.com");
+    // The invented deadline quote is removed, exactly as for Gemini.
+    expect(a.rejected.map((r) => r.quote)).toContain("by 1 March 2027");
+    const r = computeReview(a.items, a.vague);
+    expect(r.slots.find((s) => s.id === "budget")!.status).toBe("confirmed");
+    expect(r.slots.find((s) => s.id === "deadline")!.status).toBe("missing");
+  });
+
+  test("a model out of daily quota is skipped, the next model answers, and later reviews skip it at once", async () => {
+    const used: string[] = [];
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      const model = JSON.parse(String(init.body)).model as string;
+      used.push(model);
+      if (model === "openai/gpt-oss-120b")
+        return new Response('{"error":{"message":"Rate limit reached for model `openai/gpt-oss-120b` on requests per day (RPD): Limit 1000, Used 1000. Please try again in 1m26.4s."}}', { status: 429 });
+      return ok(ANSWER);
+    });
+    const a = await analyze(TEXT, { now: NOW, fallback: cfg });
+    expect(a.model).toBe("openai/gpt-oss-20b via Groq");
+    expect(coolingModels().map((c) => c.model)).toContain("openai/gpt-oss-120b via Groq");
+    used.length = 0;
+    await analyze(TEXT + " ", { now: NOW, fallback: cfg });
+    expect(used).toEqual(["openai/gpt-oss-20b"]);
+  });
+
+  test("when every provider fails, the review still runs on the rule check and says why", async () => {
+    vi.stubGlobal("fetch", async () => new Response('{"error":{"message":"Rate limit reached ... requests per day (RPD)"}}', { status: 429 }));
+    const a = await analyze(TEXT, { now: NOW, fallback: cfg });
+    expect(a.mode).toBe("rules");
+    expect(a.notices.join(" ")).toMatch(/quota/);
+    expect(a.items.length).toBeGreaterThan(0);
+  });
+
+  test("Groq's wait time is read from its message", () => {
+    const cd = coolDownFor("429 Rate limit reached for model on requests per day (RPD): Limit 1000. Please try again in 1m26.4s.")!;
+    expect(cd.why).toBe("day");
+    expect(cd.ms).toBe(86_400);
+  });
+});

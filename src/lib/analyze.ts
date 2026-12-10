@@ -1,6 +1,6 @@
 import { findInjection, INJECTION_CHECK, insideInjection } from "./injection";
 import { findVague } from "./lexicon";
-import { extractWithModel, ModelError, type ModelOutput } from "./model";
+import { extractWithModel, ModelError, type FallbackConfig, type ModelOutput } from "./model";
 import { detectProject, ruleItems } from "./rules";
 import { clientRanges, guessClient, inRanges, parseSpeakers } from "./speakers";
 import { computeReview } from "./status";
@@ -20,6 +20,8 @@ const NEEDS_BY_SLOT: Partial<Record<SlotId, ValueKind>> = {
 
 export interface AnalyzeOptions {
   apiKey?: string;
+  /** Second provider used when every Gemini model is out of quota or busy. */
+  fallback?: FallbackConfig | null;
   model?: string;
   clientSpeaker?: string | null;
   now?: Date;
@@ -113,9 +115,16 @@ export async function analyze(rawText: string, opts: AnalyzeOptions = {}): Promi
 
   const call =
     opts.modelCall ??
-    (opts.apiKey
+    (opts.apiKey || opts.fallback
       ? (t: string, c: string | null) =>
-          extractWithModel({ apiKey: opts.apiKey!, model: opts.model, text: t, clientName: c, onAttempt: (_m, note) => emit({ step: "model", state: "active", detail: note }) })
+          extractWithModel({
+            apiKey: opts.apiKey,
+            model: opts.model,
+            fallback: opts.fallback,
+            text: t,
+            clientName: c,
+            onAttempt: (_m, note) => emit({ step: "model", state: "active", detail: note }),
+          })
       : undefined);
 
   if (!call) emit({ step: "model", state: "skip", detail: "No AI key on this server: rule check only" });

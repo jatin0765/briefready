@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { analyze } from "@/lib/analyze";
-import { coolingModels, DEFAULT_MODEL } from "@/lib/model";
+import { coolingModels, DEFAULT_MODEL, fallbackConfig } from "@/lib/model";
 import { SAMPLES } from "@/lib/samples";
 import { computeReview, itemState } from "@/lib/status";
 
@@ -11,14 +11,16 @@ import { computeReview, itemState } from "@/lib/status";
  */
 export async function GET(request: Request) {
   await connection();
-  const configured = Boolean(process.env.GEMINI_API_KEY);
+  const fb = fallbackConfig();
+  const configured = Boolean(process.env.GEMINI_API_KEY) || Boolean(fb);
+  const fallback = fb ? { provider: fb.name, models: fb.models } : null;
   const model = process.env.GEMINI_MODEL || DEFAULT_MODEL;
   const params = new URL(request.url).searchParams;
   const ping = params.get("ping") === "1";
   const sample = SAMPLES.find((s) => s.id === params.get("sample"));
   if ((!ping && !sample) || !configured) {
     // Cool-downs are per server instance, so this shows what the instance answering this request knows.
-    return Response.json({ ok: true, modelConfigured: configured, model, coolingDown: coolingModels() });
+    return Response.json({ ok: true, modelConfigured: configured, geminiConfigured: Boolean(process.env.GEMINI_API_KEY), model, fallback, coolingDown: coolingModels() });
   }
   const text = sample
     ? params.get("reply") === "1" && sample.reply
@@ -26,7 +28,7 @@ export async function GET(request: Request) {
       : sample.text
     : "We need a 3 page website for our cafe by 15 March 2027. Budget is ₹30,000.";
   const t0 = Date.now();
-  const a = await analyze(text, { apiKey: process.env.GEMINI_API_KEY, model });
+  const a = await analyze(text, { apiKey: process.env.GEMINI_API_KEY, model, fallback: fb });
   const base = {
     ok: a.mode === "model",
     modelConfigured: configured,

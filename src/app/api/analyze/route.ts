@@ -1,4 +1,5 @@
 import { analyze, MAX_CHARS } from "@/lib/analyze";
+import { fallbackConfig } from "@/lib/model";
 import type { Progress } from "@/lib/types";
 
 export const maxDuration = 60;
@@ -53,6 +54,7 @@ export async function POST(request: Request) {
     const analysis = await analyze(text, {
       apiKey: process.env.GEMINI_API_KEY,
       model: process.env.GEMINI_MODEL,
+      fallback: fallbackConfig(),
       clientSpeaker: speaker,
       onProgress,
     });
