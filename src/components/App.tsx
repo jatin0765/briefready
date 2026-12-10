@@ -119,7 +119,7 @@ function AppInner() {
   }, [restored, stage, text, baseText, reply, analysis, items, overrides]);
 
   const review = useMemo(() => (analysis ? computeReview(items, analysis.vague, overrides) : null), [analysis, items, overrides]);
-  const brief = useMemo(() => (analysis && review ? composeBrief(items, analysis.vague, review) : null), [analysis, items, review]);
+  const brief = useMemo(() => (analysis && review ? composeBrief(items, analysis.vague, review, analysis.text) : null), [analysis, items, review]);
 
   // First review in this browser: show the three-step guide once.
   useEffect(() => {

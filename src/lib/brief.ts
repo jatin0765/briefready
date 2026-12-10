@@ -18,14 +18,36 @@ export interface Brief {
   excluded: BriefLine[];
   optional: BriefLine[];
   toConfirm: { slot: SlotId; label: string; reason: string }[];
+  /** Slots where the client said something, but not clearly enough to act on. */
+  unclear: { slot: SlotId; label: string; reason: string; quote?: string }[];
+  /** Decisions the client has not mentioned at all. */
+  missing: { slot: SlotId; label: string }[];
+  /** The client's request exactly as pasted. */
+  request: string;
   checklist: { text: string; confirmed: boolean }[];
   questions: string[];
   questionsHinglish: string[];
   status: string;
 }
 
+/** The client's words behind an Unclear slot: the sentence with the vague word if that is the reason, else the item's quote. */
+function unclearQuote(s: Review["slots"][number], request: string): string | undefined {
+  const v = s.vague.find((h) => (s.reasons[0] ?? "").includes(`“${h.term}”`)) ?? (s.items.length ? undefined : s.vague[0]);
+  if (v && request) {
+    const isEnd = (c: string) => c === "." || c === "!" || c === "?" || c === "\n" || c === "।";
+    let a = v.start;
+    while (a > 0 && !isEnd(request[a - 1])) a--;
+    let b = v.end;
+    while (b < request.length && !isEnd(request[b])) b++;
+    const sentence = request.slice(a, b).trim();
+    if (sentence) return sentence.length > 140 ? `…${request.slice(Math.max(a, v.start - 60), Math.min(b, v.end + 60)).trim()}…` : sentence;
+  }
+  if (v) return v.term;
+  return s.items.find((i) => i.quote)?.quote;
+}
+
 /** Built by templates from Confirmed items only. Nothing the client did not say is added. */
-export function composeBrief(items: Item[], vague: VagueHit[], review: Review): Brief {
+export function composeBrief(items: Item[], vague: VagueHit[], review: Review, request = ""): Brief {
   const conf = (i: Item) => itemState(i, vague).status === "confirmed";
   const line = (i: Item): BriefLine => ({
     id: i.id,
@@ -51,6 +73,16 @@ export function composeBrief(items: Item[], vague: VagueHit[], review: Review): 
   const toConfirm = review.slots
     .filter((s) => s.status === "unclear" || s.status === "missing")
     .map((s) => ({ slot: s.id, label: s.label, reason: s.status === "missing" ? "Not mentioned" : s.reasons[0] ?? "Needs confirmation" }));
+
+  const unclear: Brief["unclear"] = review.slots
+    .filter((s) => s.status === "unclear")
+    .map((s) => ({
+      slot: s.id,
+      label: s.label,
+      reason: s.reasons[0] ?? "Needs confirmation",
+      quote: unclearQuote(s, request),
+    }));
+  const missing: Brief["missing"] = review.slots.filter((s) => s.status === "missing").map((s) => ({ slot: s.id, label: s.label }));
 
   const checklist: Brief["checklist"] = [];
   for (const s of review.slots) {
@@ -92,6 +124,9 @@ export function composeBrief(items: Item[], vague: VagueHit[], review: Review): 
     excluded,
     optional,
     toConfirm,
+    unclear,
+    missing,
+    request: request.trim(),
     checklist,
     questions: review.questions.map((q) => q.text),
     questionsHinglish: review.questions.map((q) => q.hinglish),
@@ -106,7 +141,7 @@ export function briefToText(b: Brief, questions: string[] = b.questions): string
   out.push(`Goal: ${b.summary ?? "To be confirmed"}`, "");
   if (b.confirmed.length) {
     out.push("CONFIRMED REQUIREMENTS");
-    for (const g of b.confirmed) for (const l of g.lines) out.push(`- ${g.label}: ${l.text}`);
+    for (const g of b.confirmed) for (const l of g.lines) out.push(`- ${g.label}: ${l.text}${l.quote ? `  (client: "${l.quote}")` : ""}`);
     out.push("");
   }
   if (b.excluded.length) {
@@ -119,9 +154,14 @@ export function briefToText(b: Brief, questions: string[] = b.questions): string
     for (const l of b.optional) out.push(`- ${l.text}`);
     out.push("");
   }
-  if (b.toConfirm.length) {
-    out.push("TO BE CONFIRMED");
-    for (const t of b.toConfirm) out.push(`- ${t.label}: ${t.reason}`);
+  if (b.unclear.length) {
+    out.push("UNCLEAR WORDING (CLIENT MUST CLARIFY)");
+    for (const u of b.unclear) out.push(`- ${u.label}: ${u.reason}${u.quote && !u.reason.includes(u.quote) ? `  (client: "${u.quote}")` : ""}`);
+    out.push("");
+  }
+  if (b.missing.length) {
+    out.push("DECISIONS STILL MISSING");
+    for (const m of b.missing) out.push(`- ${m.label}: not mentioned`);
     out.push("");
   }
   out.push("DELIVERABLES CHECKLIST");
@@ -130,6 +170,11 @@ export function briefToText(b: Brief, questions: string[] = b.questions): string
   if (questions.length) {
     out.push("QUESTIONS FOR THE CLIENT");
     questions.forEach((q, i) => out.push(`${i + 1}. ${q}`));
+    out.push("");
+  }
+  if (b.request) {
+    out.push("ORIGINAL REQUEST (AS WRITTEN BY THE CLIENT)");
+    for (const l of b.request.split("\n")) out.push(`> ${l}`);
     out.push("");
   }
   out.push(b.status);

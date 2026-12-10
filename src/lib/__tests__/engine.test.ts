@@ -151,9 +151,25 @@ describe("brief", () => {
     const b = composeBrief(a.items, a.vague, r);
     const txt = briefToText(b);
     expect(txt).toContain("Works well on mobile phones");
-    expect(txt).not.toContain("Budget is flexible");
+    expect(txt.split("UNCLEAR WORDING")[0]).not.toContain("Budget is flexible");
     expect(txt).toContain("QUESTIONS FOR THE CLIENT");
     expect(b.toConfirm.length).toBe(10);
+  });
+
+  test("separates unclear wording from missing decisions and quotes the request", async () => {
+    const { a, r } = await review(S.bakery.text);
+    const b = composeBrief(a.items, a.vague, r, S.bakery.text);
+    expect(b.unclear.length + b.missing.length).toBe(b.toConfirm.length);
+    expect(b.unclear.length).toBeGreaterThan(0);
+    expect(b.missing.length).toBeGreaterThan(0);
+    const txt = briefToText(b);
+    expect(txt).toContain("UNCLEAR WORDING");
+    expect(txt).toContain("DECISIONS STILL MISSING");
+    expect(txt).toContain("ORIGINAL REQUEST");
+    expect(txt).toContain(`> ${S.bakery.text.trim().split("\n")[0]}`);
+    expect(txt).toMatch(/\(client: "/);
+    const deadline = b.unclear.find((u) => u.slot === "deadline");
+    if (deadline?.reason.includes("quickly")) expect(deadline.quote).toMatch(/quickly/i);
   });
 });
 

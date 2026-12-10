@@ -209,16 +209,39 @@ export function BriefScreen({
                 </section>
               )}
 
-              {brief.toConfirm.length > 0 && (
+              {brief.unclear.length > 0 && (
                 <section className="mt-7">
                   <SectionTitle n={++n} tone="amber">
-                    {t("secToConfirm")}
+                    {t("secUnclear")}
                   </SectionTitle>
-                  <ul className="mt-3 grid gap-2 font-sans sm:grid-cols-2">
-                    {brief.toConfirm.map((x) => (
-                      <li key={x.slot} className="rounded-[8px] border border-dashed border-ink/20 px-3 py-2 text-[13.5px]">
-                        <span className="font-semibold text-ink">{x.label}</span>
-                        <span className="block text-[12.5px] text-ink-3">{x.reason}</span>
+                  <ul className="mt-3 divide-y divide-rule-2 font-sans">
+                    {brief.unclear.map((x) => (
+                      <li key={x.slot} className="grid gap-1 py-2.5 sm:grid-cols-[160px_1fr]">
+                        <span className="text-[13px] text-ink-3">{x.label}</span>
+                        <span className="text-[14px] text-ink">
+                          {x.reason}
+                          {x.quote && !x.reason.includes(x.quote) && (
+                            <span className="mt-0.5 block text-[12.5px] text-ink-3">
+                              {t("clientSaid")} “{x.quote}”
+                            </span>
+                          )}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              {brief.missing.length > 0 && (
+                <section className="mt-7">
+                  <SectionTitle n={++n} tone="amber">
+                    {t("secMissing")}
+                  </SectionTitle>
+                  <ul className="mt-3 flex flex-wrap gap-2 font-sans">
+                    {brief.missing.map((x) => (
+                      <li key={x.slot} className="rounded-[8px] border border-dashed border-ink/25 px-3 py-1.5 text-[13.5px] text-ink">
+                        {x.label}
+                        <span className="ml-1.5 text-[12px] text-ink-3">· {t("briefNotMentioned")}</span>
                       </li>
                     ))}
                   </ul>
@@ -238,6 +261,26 @@ export function BriefScreen({
                   ))}
                 </ul>
               </section>
+
+              {brief.request && (
+                <section className="mt-7">
+                  <SectionTitle n={++n}>{t("secOriginal")}</SectionTitle>
+                  <blockquote className="mt-3 max-h-[260px] overflow-auto border-l-2 border-rule pl-4 text-[15px] leading-relaxed whitespace-pre-wrap text-ink-2 italic print:max-h-none print:overflow-visible">
+                    {brief.request}
+                  </blockquote>
+                </section>
+              )}
+
+              {clean.length > 0 && (
+                <section className="mt-7 hidden print:block">
+                  <SectionTitle n={++n}>{t("secQuestions")}</SectionTitle>
+                  <ol className="mt-3 list-decimal space-y-1 pl-6 font-sans text-[14px]">
+                    {clean.map((q, i) => (
+                      <li key={i}>{q}</li>
+                    ))}
+                  </ol>
+                </section>
+              )}
 
               <p className="mt-9 border-t border-rule pt-4 font-sans text-[12.5px] leading-relaxed text-ink-3">{brief.status}</p>
             </div>

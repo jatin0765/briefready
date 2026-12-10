@@ -48,7 +48,7 @@ BriefReady is built so it cannot do that. The AI only proposes. Code checks ever
 | --- | --- |
 | **Paste** | A request in English or Hinglish, or one of four sample requests. Chats are split by speaker, and only the client's lines count as evidence. |
 | **Review** | The original request with every requirement highlighted in place (green confirmed, yellow unclear, wavy line for vague words). Twelve decision tiles, a coverage percentage and a quote-readiness badge. Click any requirement and a line connects it to the exact words it came from. |
-| **Brief and questions** | A draft brief built only from confirmed items, a deliverables checklist, and up to seven ranked questions for the client in English or Hinglish. Everything is editable. Copy it, print it as a PDF, or send the questions on WhatsApp. |
+| **Brief and questions** | A draft brief with separate sections for confirmed requirements (each with the client's own quote), explicit exclusions, optional items, **unclear wording**, **decisions still missing**, a deliverables checklist and the **original request quoted** as written. Next to it, up to seven ranked questions for the client in English or Hinglish. Everything is editable. Copy it, print it as a PDF, or send the questions on WhatsApp. |
 | **Client reply** | Paste the client's answers. The review runs again on the request plus the reply, the tiles flip as decisions are confirmed, and the badge can move from *Blocked* to *Ready for human review*. |
 
 Also: light and dark themes, an English or Hindi interface, text size control, a three-step guide for first-time users, keyboard shortcuts (J and K to move, E to edit), and a link preview card for sharing.
@@ -191,7 +191,7 @@ If the model is busy (HTTP 503) or over quota (429), the next model is tried. If
 | Motion (for React) | 15.0.2 | Springs, layout animations, 3D scene, tile flips |
 | Zod | 4.6.7 | Validates every model response |
 | chrono-node | 2.10.3 | Date parsing (keeps whether a year was stated) |
-| Vitest | 5.1.2 | 34 tests (engine + evaluation rules) |
+| Vitest | 5.1.2 | 35 tests (engine + evaluation rules) |
 | Fontsource: Newsreader, Hanken Grotesk, Noto Sans Devanagari | 5.3 | Self-hosted fonts, including Hindi |
 | Vercel | Hobby | Hosting and deployment from GitHub |
 | GitHub | | Source code |
@@ -277,7 +277,7 @@ cd briefready
 npm install
 cp .env.example .env.local   # add GEMINI_API_KEY (optional)
 npm run dev                  # http://localhost:3000
-npm test                     # 34 tests
+npm test                     # 35 tests
 ```
 
 | Variable | Required | Purpose |
