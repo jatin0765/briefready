@@ -52,7 +52,7 @@ const PURPOSE = W("to sell|to show|to showcase|to promote|to get|to attract|to t
 
 const PAGE_HINT = W("pages?|sections?|screens?|show|display|include|list|showcase|dikhana|dikhe|landing page|one[- ]pager|single[- ]page|gallery|menu|home ?page|about|contact|blog");
 const FEATURE_HINT = W(
-  "customers?|users?|visitors?|people|log ?in|login|sign ?up|form|forms|search|filter|booking|book|order|orders|ordering|payment|payments|pay|checkout|cart|whatsapp|chat|chatbot|newsletter|admin|dashboard|track|tracking|notifications?|reviews?|upload|download|map|maps|delivery|pickup|pick up|upi|cod",
+  "ship|ships|shipping|courier|deliver|delivers|home delivery|customers?|users?|visitors?|people|log ?in|login|sign ?up|form|forms|search|filter|booking|book|order|orders|ordering|payment|payments|pay|checkout|cart|whatsapp|chat|chatbot|newsletter|admin|dashboard|track|tracking|notifications?|reviews?|upload|download|map|maps|delivery|pickup|pick up|upi|cod",
 );
 const BUDGET_HINT = W("budget|cost|costs|price|pricing|quote|charges|rate|kitna|paisa|paise|rupees?|lakhs?|lacs?") ;
 const DEADLINE_HINT = W("deadline|launch|live|go live|ready|deliver|delivered|by|before|within|till|until|tak|jaldi|asap|urgent|due");
@@ -157,8 +157,9 @@ function statementFor(slot: SlotId, c: Clause, polarity: Polarity): string {
     case "goal": {
       // "We're opening a second outlet ... and need a modern website quickly" → keep the purpose part.
       const cut = t.replace(/\s*,?\s*(?:and\s+)?(?:so\s+)?(?:we|i)?\s*(?:need|want|are looking for|looking for|require)\s+(?:a|an|the)?\s*[\p{L}\s-]{0,30}?(?:website|web ?site|site)\b.*$/iu, "");
-      const words = cut.trim().split(/\s+/).length;
-      return cleanClause(words >= 4 && cut.length < t.length ? cut : t);
+      const tidy = cut.replace(/(?:\s*,|\s+(?:and|now|so|but|also))+\s*$/i, "");
+      const words = tidy.trim().split(/\s+/).length;
+      return cleanClause(words >= 4 && tidy.length < t.length ? tidy : t);
     }
     default:
       return cleanClause(t);

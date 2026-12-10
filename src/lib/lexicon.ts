@@ -15,7 +15,7 @@ interface VagueTerm {
  */
 export const VAGUE_TERMS: VagueTerm[] = [
   // Deadline
-  { pattern: "quickly|quick|asap|as soon as possible|urgent(?:ly)?|soon|fast|jaldi|jldi|turant|at the earliest", slot: "deadline", needs: "date" },
+  { pattern: "quickly|asap|as soon as possible|urgent(?:ly)?|soon|jaldi|jldi|turant|at the earliest", slot: "deadline", needs: "date" },
   // Pages and scope size
   { pattern: "simple|basic|small|minimal|clean and simple|chhota|chota|simple sa|simple si", slot: "pages", needs: "count" },
   // Design

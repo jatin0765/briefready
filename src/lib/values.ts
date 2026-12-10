@@ -100,7 +100,7 @@ export function findDates(text: string, ref: Date = new Date()): DateValue[] {
 }
 
 const PAGE_NAMES = [
-  "home", "homepage", "about", "about us", "menu", "gallery", "photos", "contact", "contact us",
+  "home", "homepage", "about us", "about page", "menu", "gallery", "photos", "contact", "contact us",
   "services", "blog", "shop", "store", "products", "product", "pricing", "faq", "faqs", "testimonials",
   "reviews", "portfolio", "careers", "team", "booking", "locations", "outlets",
 ];
