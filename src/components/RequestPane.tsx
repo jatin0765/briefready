@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { clientRanges, inRanges, parseSpeakers } from "@/lib/speakers";
 import { itemState } from "@/lib/status";
 import type { Analysis, Item, VagueHit } from "@/lib/types";
 import { usePrefs } from "./prefs";
+import { IconPlus } from "./ui";
 
 interface Span {
   start: number;
@@ -57,6 +59,7 @@ export function RequestPane({
   onHover,
   runKey,
   onChangeClient,
+  onAddQuote,
 }: {
   analysis: Analysis;
   items: Item[];
@@ -67,6 +70,7 @@ export function RequestPane({
   onHover: (id: string | null) => void;
   runKey: number;
   onChangeClient: (name: string) => void;
+  onAddQuote: (quote: string) => void;
 }) {
   const { t } = usePrefs();
   const text = analysis.text;
@@ -88,6 +92,33 @@ export function RequestPane({
     void el.offsetWidth;
     el.classList.add("mark-pulse");
   }, [selected]);
+
+  // Select words in the request to add a requirement the review missed.
+  const textRef = useRef<HTMLDivElement>(null);
+  const [pick, setPick] = useState<{ quote: string; x: number; y: number } | null>(null);
+  const readSelection = useCallback(() => {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount || !textRef.current) return setPick(null);
+    const range = sel.getRangeAt(0);
+    if (!textRef.current.contains(range.commonAncestorContainer)) return setPick(null);
+    const quote = sel.toString().replace(/\s+/g, " ").trim();
+    if (quote.length < 3 || quote.length > 400) return setPick(null);
+    const r = range.getBoundingClientRect();
+    setPick({ quote, x: Math.min(window.innerWidth - 120, Math.max(120, r.left + r.width / 2)), y: r.top });
+  }, []);
+  useEffect(() => {
+    const onChange = () => {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed) setPick(null);
+    };
+    const onScroll = () => setPick(null);
+    document.addEventListener("selectionchange", onChange);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      document.removeEventListener("selectionchange", onChange);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, []);
 
   let markIndex = 0;
   refs.current.clear();
@@ -128,7 +159,14 @@ export function RequestPane({
         </div>
       )}
 
-      <div className="scroll-thin min-h-0 flex-1 px-6 py-6 sm:px-9 sm:py-8 lg:max-h-[52vh] lg:overflow-y-auto">
+      <div
+        ref={textRef}
+        onMouseUp={() => requestAnimationFrame(readSelection)}
+        onKeyUp={(e) => e.shiftKey && readSelection()}
+        onTouchEnd={() => setTimeout(readSelection, 350)}
+        onScroll={() => setPick(null)}
+        className="scroll-thin min-h-0 flex-1 px-6 py-6 sm:px-9 sm:py-8 lg:max-h-[52vh] lg:overflow-y-auto"
+      >
         <p className="font-serif text-[18px] leading-[1.85] whitespace-pre-wrap text-ink [font-variation-settings:'opsz'_18]" key={runKey}>
           {spans.map((sp) => {
             const chunk = text.slice(sp.start, sp.end);
@@ -198,6 +236,27 @@ export function RequestPane({
           })}
         </p>
       </div>
+      <AnimatePresence>
+        {pick && (
+          <motion.button
+            key="pick"
+            initial={{ opacity: 0, y: 6, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.95 }}
+            transition={{ type: "spring", stiffness: 500, damping: 30 }}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              onAddQuote(pick.quote);
+              window.getSelection()?.removeAllRanges();
+              setPick(null);
+            }}
+            style={{ left: pick.x, top: Math.max(72, pick.y - 46) }}
+            className="no-print fixed z-[60] inline-flex h-9 -translate-x-1/2 items-center gap-1.5 rounded-[9px] bg-ink px-3 text-[13px] font-semibold whitespace-nowrap text-on-ink shadow-lg"
+          >
+            <IconPlus size={12} /> {t("addAsReq")}
+          </motion.button>
+        )}
+      </AnimatePresence>
     </section>
   );
 }

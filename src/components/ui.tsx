@@ -131,14 +131,49 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
-export function Toast({ message }: { message: string | null }) {
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
+export function Toast({ message, action }: { message: string | null; action?: ToastAction | null }) {
   return (
     <div className="no-print pointer-events-none fixed inset-x-0 bottom-24 z-[70] flex justify-center px-4" aria-live="polite">
       {message && (
-        <div key={message} className="paper animate-[toast_2.4s_ease_both] px-4 py-2.5 text-[14px] font-medium text-ink shadow-lg">
+        <div key={message} className={`paper flex items-center gap-3 px-4 py-2.5 text-[14px] font-medium text-ink shadow-lg ${action ? "pointer-events-auto animate-[toast_5s_ease_both]" : "animate-[toast_2.4s_ease_both]"}`}>
           {message}
+          {action && (
+            <button onClick={action.onClick} className="rounded-[7px] px-2 py-0.5 text-[13.5px] font-semibold text-teal hover:bg-mint-2">
+              {action.label}
+            </button>
+          )}
         </div>
       )}
     </div>
+  );
+}
+
+export function IconPlus({ className, size = 14 }: IconProps) {
+  return (
+    <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+
+export function IconInfo({ className, size = 14 }: IconProps) {
+  return (
+    <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5M12 7.5v.01" />
+    </svg>
+  );
+}
+
+export function IconTrash({ className, size = 14 }: IconProps) {
+  return (
+    <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
+    </svg>
   );
 }

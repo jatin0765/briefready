@@ -3,9 +3,11 @@
 import { AnimatePresence, LayoutGroup, motion, MotionConfig } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { composeBrief } from "@/lib/brief";
+import { applyEdit, guessSlot } from "@/lib/manual";
 import { SAMPLES } from "@/lib/samples";
 import { computeReview } from "@/lib/status";
 import type { Analysis, Item, Overrides, Review, SlotId } from "@/lib/types";
+import { AddDialog, type AddDraft } from "./AddDialog";
 import { BriefScreen } from "./BriefScreen";
 import { Connector } from "./Connector";
 import { Header, type Stage } from "./Header";
@@ -18,7 +20,7 @@ import { RequestPane } from "./RequestPane";
 import { RequirementsPane } from "./RequirementsPane";
 import { SlotStrip } from "./SlotStrip";
 import { Tour } from "./Tour";
-import { Chip, IconBack, IconSpark, Toast } from "./ui";
+import { Chip, IconBack, IconSpark, Toast, type ToastAction } from "./ui";
 
 const STORE_KEY = "briefready:v1";
 const TOUR_KEY = "briefready:toured";
@@ -76,15 +78,22 @@ function AppInner() {
   const [tab, setTab] = useState<"request" | "requirements" | "questions">("request");
   const [tourOpen, setTourOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [toastAction, setToastAction] = useState<ToastAction | null>(null);
+  const [addDraft, setAddDraft] = useState<AddDraft | null>(null);
+  const [removedKeys, setRemovedKeys] = useState<string[]>([]);
   const [changed, setChanged] = useState<Set<SlotId>>(new Set());
   const [diffCount, setDiffCount] = useState(0);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const toast = useCallback((m: string) => {
+  const toast = useCallback((m: string, action?: ToastAction) => {
     setToastMsg(null);
+    setToastAction(action ?? null);
     requestAnimationFrame(() => setToastMsg(m));
     if (toastTimer.current) clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToastMsg(null), 2400);
+    toastTimer.current = setTimeout(() => {
+      setToastMsg(null);
+      setToastAction(null);
+    }, action ? 5000 : 2400);
   }, []);
 
   useEffect(() => {
@@ -99,6 +108,7 @@ function AppInner() {
           setAnalysis(s.analysis);
           setItems(s.items);
           setOverrides(s.overrides ?? { na: {} });
+          setRemovedKeys(Array.isArray(s.removedKeys) ? s.removedKeys : []);
           setStage(s.stage === "brief" ? "brief" : "review");
         }
       }
@@ -112,11 +122,11 @@ function AppInner() {
     if (!restored || stage === "loading") return;
     try {
       if (!analysis) localStorage.removeItem(STORE_KEY);
-      else localStorage.setItem(STORE_KEY, JSON.stringify({ text, baseText, reply, analysis, items, overrides, stage }));
+      else localStorage.setItem(STORE_KEY, JSON.stringify({ text, baseText, reply, analysis, items, overrides, stage, removedKeys }));
     } catch {
       /* storage full or blocked */
     }
-  }, [restored, stage, text, baseText, reply, analysis, items, overrides]);
+  }, [restored, stage, text, baseText, reply, analysis, items, overrides, removedKeys]);
 
   const review = useMemo(() => (analysis ? computeReview(items, analysis.vague, overrides) : null), [analysis, items, overrides]);
   const brief = useMemo(() => (analysis && review ? composeBrief(items, analysis.vague, review, analysis.text) : null), [analysis, items, review]);
@@ -167,14 +177,22 @@ function AppInner() {
         let next = a.items;
         let nextOverrides = overrides;
         if (opts.keepEdits) {
-          const prev = new Map(items.map((i) => [`${i.slot}:${i.start}:${i.end}`, i]));
-          next = a.items.map((i) => {
-            const p = prev.get(`${i.slot}:${i.start}:${i.end}`);
-            return p && (p.edited || p.userConfirmed) ? { ...i, statement: p.statement, edited: p.edited, userConfirmed: p.userConfirmed } : i;
-          });
+          const key = (i: Item) => `${i.slot}:${i.start}:${i.end}`;
+          const prev = new Map(items.map((i) => [key(i), i]));
+          const gone = new Set(removedKeys);
+          next = a.items
+            .filter((i) => !gone.has(key(i)))
+            .map((i) => {
+              const p = prev.get(key(i));
+              return p && (p.edited || p.userConfirmed) ? { ...i, statement: p.statement, edited: p.edited, userConfirmed: p.userConfirmed, checks: p.checks } : i;
+            });
+          // Requirements the user added by hand stay, if their words are still at the same place.
+          for (const u of items) if (u.source === "user" && a.text.slice(u.start, u.end) === u.quote) next.push(u);
+          next.sort((x, y) => x.start - y.start);
         } else {
           nextOverrides = { na: {} };
           setOverrides(nextOverrides);
+          setRemovedKeys([]);
         }
 
         if (opts.keepEdits && before) {
@@ -203,7 +221,7 @@ function AppInner() {
         setStage(back);
       }
     },
-    [items, review, overrides],
+    [items, review, overrides, removedKeys],
   );
 
   const startNew = (tx: string) => {
@@ -412,6 +430,7 @@ function AppInner() {
                             onHover={setHovered}
                             runKey={runKey}
                             onChangeClient={(name) => void run(text, { clientSpeaker: name, fromStage: "review" })}
+                            onAddQuote={(quote) => setAddDraft({ quote, slot: guessSlot(quote, activeSlot ?? "features") })}
                           />
                         </div>
                         <div className={tab === "request" ? "hidden lg:block" : ""}>
@@ -430,10 +449,29 @@ function AppInner() {
                           onHover={setHovered}
                           onEdit={setEditing}
                           onSave={(id, tx) => {
-                            setItems((its) => its.map((i) => (i.id === id ? { ...i, statement: tx, edited: true } : i)));
+                            setItems((its) => its.map((i) => (i.id === id ? applyEdit(i, tx) : i)));
                             setEditing(null);
                             toast(t("edited"));
                           }}
+                          onRemove={(id) => {
+                            const idx = items.findIndex((i) => i.id === id);
+                            if (idx < 0) return;
+                            const gone = items[idx];
+                            const k = `${gone.slot}:${gone.start}:${gone.end}`;
+                            setItems((its) => its.filter((i) => i.id !== id));
+                            setRemovedKeys((r) => [...r, k]);
+                            if (selected === id) setSelected(null);
+                            toast(t("removedItem"), {
+                              label: t("undo"),
+                              onClick: () => {
+                                setItems((its) => (its.some((i) => i.id === id) ? its : [...its.slice(0, idx), gone, ...its.slice(idx)]));
+                                setRemovedKeys((r) => r.filter((x) => x !== k));
+                                setToastMsg(null);
+                                setToastAction(null);
+                              },
+                            });
+                          }}
+                          onAdd={(slot) => setAddDraft({ quote: "", slot: slot ?? activeSlot ?? "features" })}
                           onConfirm={(id) => {
                             setItems((its) => its.map((i) => (i.id === id ? { ...i, userConfirmed: true } : i)));
                             toast(t("confirmedByYou"));
@@ -489,7 +527,23 @@ function AppInner() {
               )}
             </AnimatePresence>
           </main>
-          <Toast message={toastMsg} />
+          <Toast message={toastMsg} action={toastAction} />
+          {analysis && (
+            <AddDialog
+              draft={addDraft}
+              text={analysis.text}
+              clientSpeaker={analysis.clientSpeaker}
+              vague={analysis.vague}
+              onClose={() => setAddDraft(null)}
+              onAdd={(item) => {
+                setItems((its) => [...its, item].sort((x, y) => x.start - y.start));
+                setAddDraft(null);
+                setSelected(item.id);
+                setActiveSlot(item.slot);
+                toast(t("added"));
+              }}
+            />
+          )}
           <InfoBadge raised={stage === "review"} />
         </div>
       </LayoutGroup>

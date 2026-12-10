@@ -65,7 +65,14 @@ function words(text: string): string[] {
 export interface SupportResult {
   ok: boolean;
   reason?: string;
+  /** Numbers in the statement, and those missing from the quote. */
+  numbers: { checked: number[]; missing: number[] };
+  /** Content words that had to be found in the quote (slot vocabulary excluded). */
+  words: { required: number; found: number; missing: string[] };
 }
+
+/** Share of the statement's content words that must appear in the quote. */
+export const SUPPORT_RATIO = 0.6;
 
 /**
  * Deterministic support check: every number in the statement must be in the
@@ -75,11 +82,8 @@ export interface SupportResult {
  */
 export function supportCheck(statement: string, quote: string, slot: SlotId): SupportResult {
   const qNums = numbersIn(quote);
-  for (const n of numbersIn(statement)) {
-    if (!qNums.some((q) => Math.abs(q - n) < 1e-6)) {
-      return { ok: false, reason: `“${n.toLocaleString("en-IN")}” is not in the client's words` };
-    }
-  }
+  const sNums = numbersIn(statement);
+  const missingNums = sNums.filter((n) => !qNums.some((q) => Math.abs(q - n) < 1e-6));
 
   const quoteStems = new Set<string>();
   for (const w of words(quote)) {
@@ -90,12 +94,21 @@ export function supportCheck(statement: string, quote: string, slot: SlotId): Su
   // Digits are covered by the number check above, so only words are compared here.
   const content = words(statement).filter((w) => !STOP.has(w) && !/^\d+$/.test(w));
   const required = content.filter((w) => !vocab.has(stem(w)));
-  if (required.length === 0) return { ok: true };
   const found = required.filter((w) => quoteStems.has(stem(w)));
-  const ratio = found.length / required.length;
-  if (ratio >= 0.6) return { ok: true };
-  const missing = required.filter((w) => !quoteStems.has(stem(w)));
-  return { ok: false, reason: `“${missing.slice(0, 3).join(", ")}” not found in the quote` };
+  const missingWords = required.filter((w) => !quoteStems.has(stem(w)));
+  const numbers = { checked: sNums, missing: missingNums };
+  const wordsInfo = { required: required.length, found: found.length, missing: missingWords };
+
+  if (missingNums.length) {
+    return { ok: false, reason: `“${missingNums[0].toLocaleString("en-IN")}” is not in the client's words`, numbers, words: wordsInfo };
+  }
+  if (required.length === 0 || found.length / required.length >= SUPPORT_RATIO) return { ok: true, numbers, words: wordsInfo };
+  return { ok: false, reason: `“${missingWords.slice(0, 3).join(", ")}” not found in the quote`, numbers, words: wordsInfo };
+}
+
+/** True if a check message came from the support check (so it can be replaced after an edit). */
+export function isSupportReason(r: string): boolean {
+  return /is not in the client's words$|not found in the quote$|adds details not in the quote/i.test(r);
 }
 
 export interface Located {

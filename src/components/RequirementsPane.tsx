@@ -2,10 +2,12 @@
 
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { explainItem } from "@/lib/explain";
 import { itemState, type ItemTag } from "@/lib/status";
 import type { Item, Review, SlotId, SlotState, VagueHit } from "@/lib/types";
 import { usePrefs } from "./prefs";
-import { Chip, IconCheck, IconPen, StatusIcon } from "./ui";
+import { CheckList } from "./CheckList";
+import { Chip, IconCheck, IconInfo, IconPen, IconPlus, IconTrash, StatusIcon } from "./ui";
 
 const TAG_TONE: Record<ItemTag, "amber" | "rose" | "slate" | "teal"> = {
   check: "amber",
@@ -31,6 +33,7 @@ function ItemRow({
   onSave,
   onConfirm,
   onCancel,
+  onRemove,
 }: {
   item: Item;
   vague: VagueHit[];
@@ -44,9 +47,11 @@ function ItemRow({
   onSave: (text: string) => void;
   onConfirm: () => void;
   onCancel: () => void;
+  onRemove: () => void;
 }) {
   const { t } = usePrefs();
   const st = itemState(item, vague);
+  const [why, setWhy] = useState(false);
   const [draft, setDraft] = useState(item.statement);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const rowRef = useRef<HTMLLIElement>(null);
@@ -129,9 +134,31 @@ function ItemRow({
               {item.edited && <Chip tone="slate">{t("edited")}</Chip>}
               {item.userConfirmed && <Chip tone="teal">{t("confirmedByYou")}</Chip>}
               {slotConfirmed && st.status === "unclear" && <Chip tone="teal">{t("settledLater")}</Chip>}
-              {showSource && <span className="text-[11.5px] text-ink-3">{item.source === "model" ? t("srcModel") : t("srcRules")}</span>}
+              {(showSource || item.source === "user") && (
+                <span className="text-[11.5px] text-ink-3">{item.source === "model" ? t("srcModel") : item.source === "user" ? t("srcUser") : t("srcRules")}</span>
+              )}
+              <button
+                onClick={() => setWhy((v) => !v)}
+                aria-expanded={why}
+                className="inline-flex items-center gap-1 rounded-[6px] px-1.5 py-0.5 text-[11.5px] font-medium text-ink-3 hover:bg-slate hover:text-ink"
+              >
+                <IconInfo size={12} /> {t("whyStatus")}
+              </button>
             </div>
           )}
+          <AnimatePresence initial={false}>
+            {why && !editing && (
+              <motion.div
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: "auto", opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.22, ease: [0.2, 0.7, 0.2, 1] }}
+                className="overflow-hidden"
+              >
+                <WhyPanel item={item} vague={vague} />
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
         {!editing && (
           <div className="flex shrink-0 items-center gap-0.5 opacity-100 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
@@ -143,10 +170,27 @@ function ItemRow({
             <button onClick={onEdit} title={`${t("edit")} (E)`} aria-label={t("edit")} className="rounded-[7px] p-1.5 text-ink-2 hover:bg-slate">
               <IconPen />
             </button>
+            <button onClick={onRemove} title={t("removeItem")} aria-label={t("removeItem")} className="rounded-[7px] p-1.5 text-ink-3 hover:bg-rose-2 hover:text-rose">
+              <IconTrash />
+            </button>
           </div>
         )}
       </div>
     </motion.li>
+  );
+}
+
+function WhyPanel({ item, vague }: { item: Item; vague: VagueHit[] }) {
+  const { t } = usePrefs();
+  const ex = explainItem(item, vague);
+  return (
+    <div className="mt-2.5 rounded-[9px] border border-rule-2 bg-paper px-3 py-2.5">
+      <div className="mb-1.5 text-[11.5px] font-semibold text-ink-3">{t("whyTitle")}</div>
+      <CheckList lines={ex.lines} />
+      <div className={`mt-2 border-t border-rule-2 pt-1.5 text-[12px] font-semibold ${ex.status === "confirmed" ? "text-teal" : "text-amber-ink"}`}>
+        {ex.status === "confirmed" ? t("resultConfirmed") : t("resultUnclear")}
+      </div>
+    </div>
   );
 }
 
@@ -214,6 +258,11 @@ function SlotBlock({ slot, vague, activeSlot, props, qlang }: { slot: SlotState;
         {slot.tags.includes("conflict") && <Chip tone="rose">Conflict</Chip>}
         {slot.status === "na" && slot.naReason && <span className="text-[12.5px] text-ink-3">{slot.naReason}</span>}
         <span className="ml-auto flex items-center">
+          {slot.status !== "na" && slot.status !== "confirmed" && (
+            <button onClick={() => props.onAdd(slot.id)} aria-label={`${t("add")}: ${slotLabel(slot.id)}`} className="inline-flex items-center gap-1 rounded-[7px] px-2 py-1 text-[12px] font-medium text-ink-3 hover:bg-slate hover:text-ink">
+              <IconPlus size={11} /> {t("add")}
+            </button>
+          )}
           {slot.status === "na" ? (
             <button onClick={() => props.onClearNa(slot.id)} className="rounded-[7px] px-2 py-1 text-[12px] font-medium text-ink-2 hover:bg-slate">
               {t("undo")}
@@ -251,6 +300,7 @@ function SlotBlock({ slot, vague, activeSlot, props, qlang }: { slot: SlotState;
               onSave={(tx) => props.onSave(it.id, tx)}
               onConfirm={() => props.onConfirm(it.id)}
               onCancel={() => props.onEdit(null)}
+              onRemove={() => props.onRemove(it.id)}
             />
           ))}
         </ul>
@@ -279,6 +329,8 @@ export interface PaneProps {
   onConfirm: (id: string) => void;
   onSetNa: (slot: SlotId, reason: string) => void;
   onClearNa: (slot: SlotId) => void;
+  onRemove: (id: string) => void;
+  onAdd: (slot?: SlotId) => void;
 }
 
 export function RequirementsPane(props: PaneProps) {
@@ -294,7 +346,16 @@ export function RequirementsPane(props: PaneProps) {
     <section aria-label="Requirements by status" className="paper flex min-h-0 flex-col overflow-clip">
       <header className="flex items-center justify-between border-b border-rule-2 px-6 py-3.5">
         <h2 className="text-[14px] font-semibold text-ink">{t("requirements")}</h2>
-        <span className="hidden text-[12px] text-ink-3 sm:block">{t("keys")}</span>
+        <div className="flex items-center gap-3">
+          <span className="hidden text-[12px] text-ink-3 xl:block">{t("keys")}</span>
+          <button
+            onClick={() => props.onAdd()}
+            data-tour="add"
+            className="inline-flex h-8 items-center gap-1.5 rounded-[8px] px-2.5 text-[13px] font-semibold text-ink ring-1 ring-rule hover:bg-paper-warm"
+          >
+            <IconPlus size={12} /> {t("addReq")}
+          </button>
+        </div>
       </header>
       <div className="px-3 py-3">
         <LayoutGroup>
