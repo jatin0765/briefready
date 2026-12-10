@@ -2,6 +2,8 @@
 
 **Know what the client actually asked for.**
 
+[![CI](https://github.com/jatin0765/briefready/actions/workflows/ci.yml/badge.svg)](https://github.com/jatin0765/briefready/actions/workflows/ci.yml)
+
 BriefReady turns a vague client request for a website into a draft brief you can quote from. Paste an email, a WhatsApp chat or call notes, in English or Hinglish. BriefReady separates what the client **confirmed** from what is **unclear** or **missing**, checks every requirement against the client's exact words, and writes the questions to send back.
 
 **Live app:** **https://briefready-nine-wheat.vercel.app**. No sign-in. Click a sample request to try it in two clicks.
