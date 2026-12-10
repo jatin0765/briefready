@@ -141,7 +141,8 @@ function evalSlot(slot: SlotId, items: Item[], vague: VagueHit[]): SlotEval {
   const unclearItems = states.filter((s) => s.st.status === "unclear");
   if (!requirement) {
     for (const s of unclearItems) {
-      if (s.st.tags.includes("check") && s.item.checks.length) {
+      // A vague word or conflict already explains the slot; the guard note would only repeat it.
+      if (s.st.tags.includes("check") && s.item.checks.length && reasons.length === 0) {
         tags.add("check");
         reasons.push(s.item.checks[0]);
       }
