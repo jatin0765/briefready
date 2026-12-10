@@ -131,6 +131,8 @@ describe("model path (mocked)", () => {
     expect(dl.checks.length).toBe(1);
     // Recall guard adds rule items for slots the model skipped
     expect(a.items.some((i) => i.slot === "budget" && i.source === "rules")).toBe(true);
+    // A weak rule item (no amount) stays a Check item
+    expect(a.items.find((i) => i.slot === "budget" && i.source === "rules")!.checks.length).toBe(1);
     const r = computeReview(a.items, a.vague);
     expect(r.slots.find((s) => s.id === "deadline")!.status).toBe("unclear");
   });
@@ -202,4 +204,16 @@ describe("model quote repair", () => {
 
 test("support check still blocks a wrong number word", () => {
   expect(supportCheck("Five pages", "We need 4 pages", "pages").ok).toBe(false);
+});
+
+test("recall guard: an exact device rule stands when the model skips the slot", async () => {
+  const a = await analyze(S.bakery.text, {
+    now: NOW,
+    modelCall: async () => ({ model: "mock", output: { deliverable_named: true, items: [], vague_terms: [] } }),
+  });
+  const dev = a.items.find((i) => i.slot === "devices")!;
+  expect(dev.source).toBe("rules");
+  expect(dev.checks).toEqual([]);
+  const r = computeReview(a.items, a.vague);
+  expect(r.slots.find((s) => s.id === "devices")!.status).toBe("confirmed");
 });

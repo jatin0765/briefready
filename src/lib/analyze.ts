@@ -39,6 +39,30 @@ export function sentenceAround(text: string, start: number, end: number): { star
   return { start: s, end: e, text: text.slice(s, e) };
 }
 
+/**
+ * Rule items whose evidence is exact enough to stand on their own when the
+ * model skipped the slot: device words, language names, amounts, page counts,
+ * dated deadlines and payment or pickup decisions.
+ */
+function strongRule(r: Item): boolean {
+  const v = r.values;
+  switch (r.slot) {
+    case "devices":
+    case "languages":
+      return true;
+    case "budget":
+      return v.amounts.length > 0;
+    case "pages":
+      return v.counts.length > 0;
+    case "deadline":
+      return v.dates.some((d) => d.hasYear) || v.durations.length > 0;
+    case "features":
+      return (v.payment || v.fulfilment) && !v.commerce;
+    default:
+      return false;
+  }
+}
+
 function overlap(a: { start: number; end: number }, b: { start: number; end: number }) {
   return a.start < b.end && b.start < a.end;
 }
@@ -145,7 +169,7 @@ export async function analyze(rawText: string, opts: AnalyzeOptions = {}): Promi
       for (const r of rules) {
         if (modelSlots.has(r.slot)) continue;
         if (items.some((i) => i.slot === r.slot && overlap(i, r))) continue;
-        items.push({ ...r, checks: ["Found by the rule check, not by the AI. Please confirm"] });
+        items.push({ ...r, checks: strongRule(r) ? [] : ["Found by the rule check, not by the AI. Please confirm"] });
       }
     } catch (e) {
       const msg = e instanceof ModelError ? e.message : e instanceof Error ? e.message : "unknown";
