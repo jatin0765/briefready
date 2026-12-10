@@ -41,5 +41,7 @@ export async function POST(request: Request) {
     model: process.env.GEMINI_MODEL,
     clientSpeaker: typeof clientSpeaker === "string" ? clientSpeaker : null,
   });
-  return Response.json(analysis, { headers: { "Cache-Control": "no-store" } });
+  const { modelError: _omit, ...publicAnalysis } = analysis;
+  void _omit;
+  return Response.json(publicAnalysis, { headers: { "Cache-Control": "no-store" } });
 }

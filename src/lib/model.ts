@@ -96,6 +96,7 @@ export async function extractWithModel(opts: {
   const user = `${who}\n\nClient text:\n"""\n${maskForModel(opts.text)}\n"""`;
 
   let lastError = "";
+  const errors: string[] = [];
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
       const contents = attempt === 1 ? user : `${user}\n\nYour previous answer was invalid (${lastError}). Return valid JSON that follows the schema.`;
@@ -117,12 +118,13 @@ export async function extractWithModel(opts: {
       if (parsed.success) return { output: parsed.data, model, attempts: attempt };
       lastError = parsed.error.issues.slice(0, 3).map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
     } catch (e) {
-      lastError = e instanceof Error ? e.message.slice(0, 200) : "unknown error";
+      lastError = e instanceof Error ? e.message.slice(0, 300) : "unknown error";
+      errors.push(`attempt ${attempt}: ${lastError}`);
       console.error(`[model] attempt ${attempt} failed:`, lastError);
       if (/API key|PERMISSION_DENIED|UNAUTHENTICATED|NOT_FOUND|is not found/i.test(lastError)) break;
     }
   }
-  throw new ModelError(lastError);
+  throw new ModelError(errors.length ? errors.join(" | ") : lastError);
 }
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {

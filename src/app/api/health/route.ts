@@ -27,6 +27,7 @@ export async function GET(request: Request) {
     items: a.items.length,
     rejected: a.rejected.length,
     notices: a.notices,
+    error: a.modelError,
     ms: Date.now() - t0,
   });
 }

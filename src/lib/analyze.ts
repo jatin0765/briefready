@@ -56,6 +56,7 @@ export async function analyze(rawText: string, opts: AnalyzeOptions = {}): Promi
   let mode: Analysis["mode"] = "rules";
   let modelName: string | undefined;
   let deliverable = project.deliverable;
+  let modelError: string | undefined;
 
   const call =
     opts.modelCall ??
@@ -113,6 +114,7 @@ export async function analyze(rawText: string, opts: AnalyzeOptions = {}): Promi
     } catch (e) {
       const msg = e instanceof ModelError ? e.message : e instanceof Error ? e.message : "unknown";
       console.error("[analyze] model failed, using rules:", msg);
+      modelError = msg.replace(/AIza[\w-]{10,}/g, "[key]").slice(0, 400);
       notices.push("The AI model did not respond, so this review uses the rule check only.");
       mode = "rules";
       items = [];
@@ -143,6 +145,7 @@ export async function analyze(rawText: string, opts: AnalyzeOptions = {}): Promi
     clientSpeaker: client,
     insufficient,
     notices,
+    modelError,
     ms: Date.now() - t0,
   };
 }
