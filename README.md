@@ -209,7 +209,7 @@ The endpoint streams these steps as NDJSON when the client sends `Accept: applic
 | Motion (for React) | 15.0.2 | Springs, layout animations, 3D scene, tile flips |
 | Zod | 4.6.7 | Validates every model response |
 | chrono-node | 2.10.3 | Date parsing (keeps whether a year was stated) |
-| Vitest | 5.1.2 | 73 tests in 8 files: engine, evaluation, prompt injection, manual add and explanations, model cool-down, second provider, seeded fuzz tests |
+| Vitest | 5.1.2 | 74 tests in 8 files: engine, evaluation, prompt injection, manual add and explanations, model cool-down, second provider, seeded fuzz tests |
 | axe-core | 4.14.1 | Accessibility audit (WCAG 2.1 A and AA) of 10 screens, light and dark |
 | GitHub Actions | | CI: type check, lint, tests and a production build on every push |
 | Fontsource: Newsreader, Hanken Grotesk, Noto Sans Devanagari | 5.3 | Self-hosted fonts, including Hindi |
@@ -238,7 +238,7 @@ Ten requests (bakery, one-liner, Hinglish, chat, clinic, photographer, coaching,
 
 | What | How | Result |
 | --- | --- | --- |
-| Unit and integration tests | `npm test` (Vitest), run by CI on every push | 73 passing |
+| Unit and integration tests | `npm test` (Vitest), run by CI on every push | 74 passing |
 | Seeded fuzz tests | Random requests mixing English, Hindi, Hinglish, emoji, ₹ amounts, curly quotes and zero-width characters: quotes must be found with exact offsets, invented words never match, added numbers always fail, the whole pipeline never throws | Found and fixed 4 real bugs: emoji shifted highlight offsets; "January 1.5L" read as 1 January; "January 2027" written as 1 January 2027; "20 January 20" read as the year 2020 |
 | Prompt injection | 8 English and Hinglish attack lines must be caught; samples and the 10 evaluation cases must raise no false alarm; a model that obeys the attack still cannot confirm anything | Passing |
 | Accessibility | `npm run a11y` (axe-core, WCAG 2.1 A and AA) on home, review, add dialog, brief and evaluation, light and dark | 0 violations after fixing contrast and two accessible names |
@@ -320,7 +320,7 @@ cd briefready
 npm install
 cp .env.example .env.local   # add GEMINI_API_KEY (optional)
 npm run dev                  # http://localhost:3000
-npm test                     # 73 tests
+npm test                     # 74 tests
 npm run typecheck && npm run lint
 npm run a11y                 # needs the app running on port 3100 and Python Playwright
 ```

@@ -67,4 +67,14 @@ describe("long restaurant e-mail (rule check)", () => {
     expect(devices.lines.length).toBe(1);
     expect(briefToText(b)).not.toMatch(/EXPLICITLY EXCLUDED[\s\S]*mobile phones[\s\S]*OPTIONAL/);
   });
+
+  test("after the client's reply, every decision but one is settled", async () => {
+    const reply =
+      "Launch is on 15 February 2027. Customers will pay a ₹500 advance by UPI when they book a table. You can use our domain spiceroute.in and please arrange the hosting. Two rounds of changes are enough. The website is done when table booking works for both branches.";
+    const text = `${EMAIL}\n\nClient reply\n${reply}`;
+    const a = await analyze(text, { now: NOW });
+    const r = computeReview(a.items, a.vague);
+    expect(r.readiness.ready).toBe(true);
+    expect(r.coverage.confirmed).toBe(12);
+  });
 });

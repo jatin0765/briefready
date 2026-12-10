@@ -61,7 +61,7 @@ const CONTENT_HINT = W(
 );
 const CONTENT_OWNER = W("we will|we'll|we can|i will|i'll|we have|we already have|ready|provide|send|share|give|hum denge|de denge|bhej denge|you write|you will write|please write|we need you to write");
 const DESIGN_HINT = W("logo|brand|branding|colou?rs?|theme|design|style|look|feel|reference|similar to|inspired by|like|fonts?|palette|figma|mockup");
-const DONE_HINT = W("accept|acceptance|sign[- ]?off|approval|approve|considered done|finished when|complete when|test|testing|checklist|handover|training");
+const DONE_HINT = W("accept|acceptance|sign[- ]?off|approval|approve|considered done|(?:is |be )?done when|done once|finished when|complete when|ready when|happy when|test|testing|checklist|handover|training");
 const HOSTING_HINT = W("domain|hosting|host|server|godaddy|hostinger|bigrock|aws|vercel|netlify|cpanel|\\.com|\\.in");
 const DEVICES_HINT = W("mobile|mobiles|responsive|phone|phones|tablet|tablets|desktop|laptop|all devices|ios|android|browser|browsers|chrome|safari");
 const LANG_HINT = W("english|hindi|marathi|tamil|telugu|bengali|bangla|gujarati|kannada|malayalam|punjabi|urdu|odia|bilingual|multilingual|multi-lingual|languages?");
