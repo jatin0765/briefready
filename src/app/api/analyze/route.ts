@@ -2,6 +2,9 @@ import { analyze, MAX_CHARS } from "@/lib/analyze";
 
 export const maxDuration = 60;
 
+const CACHE_MS = 6 * 60 * 60 * 1000;
+const cache = new Map<string, { at: number; body: unknown }>();
+
 // Best-effort limit per server instance: 20 reviews per IP per hour.
 const WINDOW_MS = 60 * 60 * 1000;
 const LIMIT = 20;
@@ -36,12 +39,25 @@ export async function POST(request: Request) {
     return Response.json({ error: `That is too long. Paste up to ${MAX_CHARS.toLocaleString("en-IN")} characters.` }, { status: 413 });
   }
 
+  const speaker = typeof clientSpeaker === "string" ? clientSpeaker : null;
+  const key = `${speaker ?? ""}\u0000${text}`;
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < CACHE_MS) {
+    return Response.json(hit.body, { headers: { "Cache-Control": "no-store" } });
+  }
+
   const analysis = await analyze(text, {
     apiKey: process.env.GEMINI_API_KEY,
     model: process.env.GEMINI_MODEL,
-    clientSpeaker: typeof clientSpeaker === "string" ? clientSpeaker : null,
+    clientSpeaker: speaker,
   });
   const { modelError: _omit, ...publicAnalysis } = analysis;
   void _omit;
+  // Reuse a model result for the same text (sample buttons, repeat clicks) to save the model quota.
+  // Kept in memory on this server instance only; nothing is written to disk.
+  if (analysis.mode === "model") {
+    if (cache.size > 200) cache.clear();
+    cache.set(key, { at: Date.now(), body: publicAnalysis });
+  }
   return Response.json(publicAnalysis, { headers: { "Cache-Control": "no-store" } });
 }
