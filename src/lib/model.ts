@@ -80,51 +80,77 @@ export function maskForModel(text: string): string {
 
 export class ModelError extends Error {}
 
-/** One structured call, validated with Zod. One retry on invalid output or a failed call. */
+/**
+ * Models tried in order. If one is overloaded (503) or rate limited (429), the
+ * next one is tried. 3.6 Flash is left out: it is blocked for new projects.
+ */
+export const FALLBACK_MODELS = ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"];
+
+const BUSY = /\b(503|429)\b|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded|quota|timed out/i;
+const FATAL = /API key|PERMISSION_DENIED|UNAUTHENTICATED/i;
+
+/** Structured call validated with Zod. Retries once on bad output, then moves to the next model when busy. */
 export async function extractWithModel(opts: {
   apiKey: string;
   model?: string;
   text: string;
   clientName: string | null;
   timeoutMs?: number;
+  budgetMs?: number;
 }): Promise<{ output: ModelOutput; model: string; attempts: number }> {
   const ai = new GoogleGenAI({ apiKey: opts.apiKey });
-  const model = opts.model || DEFAULT_MODEL;
+  const primary = opts.model || DEFAULT_MODEL;
+  const chain = [primary, ...FALLBACK_MODELS.filter((m) => m !== primary)];
   const who = opts.clientName
     ? `This is a chat. The client is "${opts.clientName}". Only extract from the client's lines.`
     : "The whole text is from the client.";
   const user = `${who}\n\nClient text:\n"""\n${maskForModel(opts.text)}\n"""`;
+  const deadline = Date.now() + (opts.budgetMs ?? 45_000);
 
-  let lastError = "";
   const errors: string[] = [];
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    try {
-      const contents = attempt === 1 ? user : `${user}\n\nYour previous answer was invalid (${lastError}). Return valid JSON that follows the schema.`;
-      const call = ai.models.generateContent({
-        model,
-        contents,
-        config: {
-          systemInstruction: SYSTEM_PROMPT,
-          responseMimeType: "application/json",
-          responseJsonSchema: JSON_SCHEMA,
-          maxOutputTokens: 8192,
-          // Low thinking keeps a review fast. The retry drops it in case a model does not accept it.
-          ...(attempt === 1 ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
-        },
-      });
-      const res = await withTimeout(call, opts.timeoutMs ?? 22_000);
-      const raw = res.text ?? "";
-      const parsed = ModelOutput.safeParse(JSON.parse(raw));
-      if (parsed.success) return { output: parsed.data, model, attempts: attempt };
-      lastError = parsed.error.issues.slice(0, 3).map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
-    } catch (e) {
-      lastError = e instanceof Error ? e.message.slice(0, 300) : "unknown error";
-      errors.push(`attempt ${attempt}: ${lastError}`);
-      console.error(`[model] attempt ${attempt} failed:`, lastError);
-      if (/API key|PERMISSION_DENIED|UNAUTHENTICATED|NOT_FOUND|is not found/i.test(lastError)) break;
+  let attempts = 0;
+  for (const model of chain) {
+    let lastError = "";
+    let useThinking = true;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const left = deadline - Date.now();
+      if (left < 3_000) throw new ModelError(errors.concat("out of time").join(" | "));
+      attempts++;
+      try {
+        const contents = lastError && !BUSY.test(lastError)
+          ? `${user}\n\nYour previous answer was invalid (${lastError}). Return valid JSON that follows the schema.`
+          : user;
+        const call = ai.models.generateContent({
+          model,
+          contents,
+          config: {
+            systemInstruction: SYSTEM_PROMPT,
+            responseMimeType: "application/json",
+            responseJsonSchema: JSON_SCHEMA,
+            maxOutputTokens: 8192,
+            // Low thinking keeps a review fast. Dropped if a model does not accept it.
+            ...(useThinking ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
+          },
+        });
+        const res = await withTimeout(call, Math.min(opts.timeoutMs ?? 20_000, left));
+        const parsed = ModelOutput.safeParse(JSON.parse(res.text ?? ""));
+        if (parsed.success) return { output: parsed.data, model, attempts };
+        lastError = parsed.error.issues.slice(0, 3).map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
+      } catch (e) {
+        lastError = e instanceof Error ? e.message.slice(0, 300) : "unknown error";
+      }
+      errors.push(`${model} #${attempt}: ${lastError}`);
+      console.error(`[model] ${model} attempt ${attempt} failed:`, lastError);
+      if (FATAL.test(lastError)) throw new ModelError(errors.join(" | "));
+      if (BUSY.test(lastError)) {
+        await new Promise((r) => setTimeout(r, 400));
+        break; // try the next model
+      }
+      if (/thinking/i.test(lastError)) useThinking = false;
+      if (/not found|NOT_FOUND|not supported/i.test(lastError)) break;
     }
   }
-  throw new ModelError(errors.length ? errors.join(" | ") : lastError);
+  throw new ModelError(errors.join(" | "));
 }
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
