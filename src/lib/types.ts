@@ -84,6 +84,14 @@ export interface Speaker {
   words: number;
 }
 
+/** One step of the review pipeline, streamed to the loading screen as it happens. */
+export type StepId = "read" | "rules" | "model" | "verify" | "decide";
+export interface Progress {
+  step: StepId;
+  state: "active" | "done" | "warn" | "skip";
+  detail: string;
+}
+
 export interface Analysis {
   text: string;
   mode: "model" | "rules";

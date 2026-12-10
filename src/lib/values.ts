@@ -102,14 +102,15 @@ export function findDates(text: string, ref: Date = new Date()): DateValue[] {
 const PAGE_NAMES = [
   "home", "homepage", "about us", "about page", "menu", "gallery", "photos", "contact", "contact us",
   "services", "blog", "shop", "store", "products", "product", "pricing", "faq", "faqs", "testimonials",
-  "reviews", "portfolio", "careers", "team", "booking", "locations", "outlets",
+  "reviews", "portfolio", "careers", "team", "booking", "locations", "outlets", "courses", "classes", "events",
 ];
 
 export function findPageNames(text: string): string[] {
   const t = text.toLowerCase();
   const found: string[] = [];
   for (const n of PAGE_NAMES) {
-    const re = new RegExp(`(?<![\\p{L}])${n}(?![\\p{L}])`, "iu");
+    // "contact form" and "booking form" are features, not pages.
+    const re = new RegExp(`(?<![\\p{L}])${n}(?![\\p{L}])(?!\\s+(?:form|button|number|details))`, "iu");
     if (re.test(t) && !found.some((f) => f.includes(n) || n.includes(f))) found.push(n);
   }
   return found;

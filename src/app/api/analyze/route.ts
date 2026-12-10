@@ -1,4 +1,5 @@
 import { analyze, MAX_CHARS } from "@/lib/analyze";
+import type { Progress } from "@/lib/types";
 
 export const maxDuration = 60;
 
@@ -41,23 +42,50 @@ export async function POST(request: Request) {
 
   const speaker = typeof clientSpeaker === "string" ? clientSpeaker : null;
   const key = `${speaker ?? ""}\u0000${text}`;
-  const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < CACHE_MS) {
-    return Response.json(hit.body, { headers: { "Cache-Control": "no-store" } });
-  }
+  const stream = (request.headers.get("accept") ?? "").includes("application/x-ndjson");
 
-  const analysis = await analyze(text, {
-    apiKey: process.env.GEMINI_API_KEY,
-    model: process.env.GEMINI_MODEL,
-    clientSpeaker: speaker,
+  const run = async (onProgress?: (p: Progress) => void) => {
+    const hit = cache.get(key);
+    if (hit && Date.now() - hit.at < CACHE_MS) {
+      onProgress?.({ step: "model", state: "done", detail: "Same text was reviewed recently: reusing the AI result" });
+      return hit.body;
+    }
+    const analysis = await analyze(text, {
+      apiKey: process.env.GEMINI_API_KEY,
+      model: process.env.GEMINI_MODEL,
+      clientSpeaker: speaker,
+      onProgress,
+    });
+    const { modelError: _omit, ...publicAnalysis } = analysis;
+    void _omit;
+    // Reuse a model result for the same text (sample buttons, repeat clicks) to save the model quota.
+    // Kept in memory on this server instance only; nothing is written to disk.
+    if (analysis.mode === "model") {
+      if (cache.size > 200) cache.clear();
+      cache.set(key, { at: Date.now(), body: publicAnalysis });
+    }
+    return publicAnalysis;
+  };
+
+  if (!stream) return Response.json(await run(), { headers: { "Cache-Control": "no-store" } });
+
+  // Streamed: one JSON object per line. Progress lines first, then the result (or an error).
+  const enc = new TextEncoder();
+  const out = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (o: unknown) => controller.enqueue(enc.encode(JSON.stringify(o) + "\n"));
+      try {
+        const result = await run((p) => send({ type: "progress", ...p }));
+        send({ type: "result", analysis: result });
+      } catch (e) {
+        console.error("[analyze] failed:", e instanceof Error ? e.message : e);
+        send({ type: "error", error: "The review failed. Please try again." });
+      } finally {
+        controller.close();
+      }
+    },
   });
-  const { modelError: _omit, ...publicAnalysis } = analysis;
-  void _omit;
-  // Reuse a model result for the same text (sample buttons, repeat clicks) to save the model quota.
-  // Kept in memory on this server instance only; nothing is written to disk.
-  if (analysis.mode === "model") {
-    if (cache.size > 200) cache.clear();
-    cache.set(key, { at: Date.now(), body: publicAnalysis });
-  }
-  return Response.json(publicAnalysis, { headers: { "Cache-Control": "no-store" } });
+  return new Response(out, {
+    headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no" },
+  });
 }

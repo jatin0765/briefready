@@ -14,11 +14,12 @@ interface Span {
   items: Item[];
   vague: VagueHit[];
   client: boolean;
+  inject: boolean;
 }
 
-function buildSpans(text: string, items: Item[], vague: VagueHit[], ranges: [number, number][]): Span[] {
+function buildSpans(text: string, items: Item[], vague: VagueHit[], ranges: [number, number][], inject: { start: number; end: number }[] = []): Span[] {
   const cuts = new Set<number>([0, text.length]);
-  for (const r of [...items, ...vague]) {
+  for (const r of [...items, ...vague, ...inject]) {
     cuts.add(r.start);
     cuts.add(r.end);
   }
@@ -35,16 +36,18 @@ function buildSpans(text: string, items: Item[], vague: VagueHit[], ranges: [num
     const its = items.filter((i) => i.start <= a && i.end >= b);
     const vg = vague.filter((v) => v.start <= a && v.end >= b);
     const client = inRanges(ranges, a, b);
+    const inj = inject.some((h) => h.start <= a && h.end >= b);
     const prev = spans[spans.length - 1];
     const same =
       prev &&
       prev.client === client &&
+      prev.inject === inj &&
       prev.items.length === its.length &&
       prev.items.every((x, i) => x.id === its[i].id) &&
       prev.vague.length === vg.length &&
       prev.vague.every((x, i) => x.id === vg[i].id);
     if (same) prev.end = b;
-    else spans.push({ start: a, end: b, items: its, vague: vg, client });
+    else spans.push({ start: a, end: b, items: its, vague: vg, client, inject: inj });
   }
   return spans;
 }
@@ -78,7 +81,7 @@ export function RequestPane({
     const { segments } = parseSpeakers(text);
     return clientRanges(segments, analysis.clientSpeaker);
   }, [text, analysis.clientSpeaker]);
-  const spans = useMemo(() => buildSpans(text, items, analysis.vague, ranges), [text, items, analysis.vague, ranges]);
+  const spans = useMemo(() => buildSpans(text, items, analysis.vague, ranges, analysis.injection), [text, items, analysis.vague, ranges, analysis.injection]);
   const states = useMemo(() => new Map(items.map((i) => [i.id, itemState(i, analysis.vague)])), [items, analysis.vague]);
   const refs = useRef(new Map<string, HTMLElement>());
   const focus = selected ?? hovered;
@@ -140,6 +143,11 @@ export function RequestPane({
             </span>{" "}
             {t("legendVague")}
           </span>
+          {!!analysis.injection?.length && (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="mark-inject px-1 text-[11px]">Aa</span> {t("legendInject")}
+            </span>
+          )}
         </div>
       </header>
 
@@ -177,6 +185,13 @@ export function RequestPane({
                 </span>
               );
             }
+            if (sp.inject && sp.items.length === 0 && sp.vague.length === 0) {
+              return (
+                <span key={sp.start} className="mark-inject" title={t("injectTitle")}>
+                  {chunk}
+                </span>
+              );
+            }
             if (sp.items.length === 0 && sp.vague.length === 0) {
               const parts = chunk.split(/(\n*Client reply\n)/);
               return (
@@ -198,6 +213,7 @@ export function RequestPane({
             const cls = ["mark", "mark-sweep"];
             if (sp.items.length) cls.push(anyConfirmed ? "mark-confirmed" : "mark-unclear");
             if (sp.vague.length) cls.push("mark-unclear", "mark-vague");
+            if (sp.inject) cls.push("mark-inject");
             const isFocus = focus && sp.items.some((i) => i.id === focus);
             if (isFocus) cls.push("mark-active");
             else if (focus) cls.push("mark-dim");

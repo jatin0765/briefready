@@ -3,7 +3,8 @@ import { findVague } from "./lexicon";
 import { extractWithModel, ModelError, type ModelOutput } from "./model";
 import { detectProject, ruleItems } from "./rules";
 import { clientRanges, guessClient, inRanges, parseSpeakers } from "./speakers";
-import type { Analysis, Item, Rejected, SlotId, VagueHit, ValueKind } from "./types";
+import { computeReview } from "./status";
+import type { Analysis, Item, Progress, Rejected, SlotId, VagueHit, ValueKind } from "./types";
 import { extractValues } from "./values";
 import { locate, supportCheck } from "./verify";
 
@@ -24,6 +25,8 @@ export interface AnalyzeOptions {
   now?: Date;
   /** Injected model call, for tests. */
   modelCall?: (text: string, client: string | null) => Promise<{ output: ModelOutput; model: string }>;
+  /** Live progress for the loading screen. */
+  onProgress?: (p: Progress) => void;
 }
 
 /** The sentence (or line) that contains [start, end), trimmed. */
@@ -75,7 +78,9 @@ function overlap(a: { start: number; end: number }, b: { start: number; end: num
  */
 export async function analyze(rawText: string, opts: AnalyzeOptions = {}): Promise<Analysis> {
   const t0 = Date.now();
+  const emit = opts.onProgress ?? (() => {});
   const text = rawText.slice(0, MAX_CHARS);
+  emit({ step: "read", state: "active", detail: "Reading the request" });
   const notices: string[] = [];
   if (rawText.length > MAX_CHARS) notices.push(`Only the first ${MAX_CHARS.toLocaleString("en-IN")} characters were reviewed.`);
 
@@ -85,11 +90,20 @@ export async function analyze(rawText: string, opts: AnalyzeOptions = {}): Promi
   const inClient = (s: number, e: number) => inRanges(ranges, s, e);
   const clientText = ranges.map(([s, e]) => text.slice(s, e)).join("\n");
 
+  emit({
+    step: "read",
+    state: "done",
+    detail: client
+      ? `Chat with ${speakers.length} people; only ${client}'s lines count`
+      : `${text.length.toLocaleString("en-IN")} characters from the client${rawText.length > MAX_CHARS ? " (trimmed)" : ""}`,
+  });
+  emit({ step: "rules", state: "active", detail: "Checking amounts, dates, page counts and vague words" });
   const project = detectProject(clientText);
   if (project.appOnly) notices.push("This version reviews website requests. Mobile apps are planned for a later round, so the website checklist is shown.");
 
   const vague = findVague(text, inClient);
   const rules = ruleItems(text, ranges);
+  emit({ step: "rules", state: "done", detail: `${rules.length} rule signal${rules.length === 1 ? "" : "s"}, ${vague.length} vague word${vague.length === 1 ? "" : "s"}` });
   const rejected: Rejected[] = [];
   let items: Item[] = [];
   let mode: Analysis["mode"] = "rules";
@@ -100,12 +114,17 @@ export async function analyze(rawText: string, opts: AnalyzeOptions = {}): Promi
   const call =
     opts.modelCall ??
     (opts.apiKey
-      ? (t: string, c: string | null) => extractWithModel({ apiKey: opts.apiKey!, model: opts.model, text: t, clientName: c })
+      ? (t: string, c: string | null) =>
+          extractWithModel({ apiKey: opts.apiKey!, model: opts.model, text: t, clientName: c, onAttempt: (_m, note) => emit({ step: "model", state: "active", detail: note }) })
       : undefined);
 
+  if (!call) emit({ step: "model", state: "skip", detail: "No AI key on this server: rule check only" });
   if (call && clientText.trim().length > 0) {
     try {
+      emit({ step: "model", state: "active", detail: "Asking the AI model for requirements" });
       const { output, model } = await call(text, client);
+      emit({ step: "model", state: "done", detail: `${model} proposed ${output.items.length} requirement${output.items.length === 1 ? "" : "s"}` });
+      emit({ step: "verify", state: "active", detail: "Finding each quote in the client's words" });
       mode = "model";
       modelName = model;
       deliverable = deliverable || output.deliverable_named;
@@ -177,6 +196,7 @@ export async function analyze(rawText: string, opts: AnalyzeOptions = {}): Promi
       console.error("[analyze] model failed, using rules:", msg);
       modelError = msg.replace(/AIza[\w-]{10,}/g, "[key]").slice(0, 400);
       notices.push("The AI model did not respond, so this review uses the rule check only.");
+      emit({ step: "model", state: "warn", detail: "No model answered in time: using the rule check only" });
       mode = "rules";
       items = [];
     }
@@ -193,6 +213,17 @@ export async function analyze(rawText: string, opts: AnalyzeOptions = {}): Promi
     );
   }
 
+  if (mode === "model") {
+    const kept = items.filter((i) => i.source === "model").length;
+    emit({
+      step: "verify",
+      state: rejected.length ? "warn" : "done",
+      detail: `${kept} quote${kept === 1 ? "" : "s"} found word for word${rejected.length ? `, ${rejected.length} removed (not in the client's words)` : ""}`,
+    });
+  } else {
+    emit({ step: "verify", state: "done", detail: `${items.length} requirement${items.length === 1 ? "" : "s"} taken straight from the text` });
+  }
+
   // Drop duplicates: same slot and overlapping quote, keep the first.
   const deduped: Item[] = [];
   for (const it of items) {
@@ -202,6 +233,14 @@ export async function analyze(rawText: string, opts: AnalyzeOptions = {}): Promi
   deduped.sort((a, b) => a.start - b.start);
 
   const insufficient = !deliverable && deduped.length === 0;
+  {
+    const r = computeReview(deduped, vague.filter((v) => inClient(v.start, v.end)));
+    emit({
+      step: "decide",
+      state: "done",
+      detail: `Statuses set by code: ${r.coverage.confirmed} of ${r.coverage.applicable} decisions confirmed${injection.length ? `; ${injection.length} instruction-like line${injection.length === 1 ? "" : "s"} held` : ""}`,
+    });
+  }
   if (!deliverable && deduped.length > 0) notices.push("No deliverable is named, so this is treated as a website request.");
 
   return {

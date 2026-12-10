@@ -329,3 +329,16 @@ details > summary::-webkit-details-marker {
     transform: translateY(6px);
   }
 }
+
+/* Prompt-injection guard: lines that talk to the AI */
+.mark-inject {
+  text-decoration-line: underline;
+  text-decoration-style: dashed;
+  text-decoration-color: color-mix(in oklab, var(--c-rose) 70%, transparent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+  background: color-mix(in oklab, var(--c-rose-2) 70%, transparent);
+  border-radius: 3px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}

@@ -113,6 +113,8 @@ export async function extractWithModel(opts: {
   clientName: string | null;
   timeoutMs?: number;
   budgetMs?: number;
+  /** Called before each model attempt, and when a model is skipped. */
+  onAttempt?: (model: string, note: string) => void;
 }): Promise<{ output: ModelOutput; model: string; attempts: number }> {
   const ai = new GoogleGenAI({ apiKey: opts.apiKey });
   const primary = opts.model || DEFAULT_MODEL;
@@ -132,6 +134,7 @@ export async function extractWithModel(opts: {
       const left = deadline - Date.now();
       if (left < 3_000) throw new ModelError(errors.concat("out of time").join(" | "));
       attempts++;
+      opts.onAttempt?.(model, attempt === 1 ? `Asking ${model}` : `Asking ${model} again (the first answer was not valid)`);
       try {
         const contents = lastError && !BUSY.test(lastError)
           ? `${user}\n\nYour previous answer was invalid (${lastError}). Return valid JSON that follows the schema.`
@@ -159,6 +162,7 @@ export async function extractWithModel(opts: {
       console.error(`[model] ${model} attempt ${attempt} failed:`, lastError);
       if (FATAL.test(lastError)) throw new ModelError(errors.join(" | "));
       if (BUSY.test(lastError)) {
+        opts.onAttempt?.(model, `${model} is busy, trying the next model`);
         await new Promise((r) => setTimeout(r, 400));
         break; // try the next model
       }

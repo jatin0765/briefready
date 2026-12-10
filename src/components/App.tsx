@@ -6,7 +6,7 @@ import { composeBrief } from "@/lib/brief";
 import { applyEdit, guessSlot } from "@/lib/manual";
 import { SAMPLES } from "@/lib/samples";
 import { computeReview } from "@/lib/status";
-import type { Analysis, Item, Overrides, Review, SlotId } from "@/lib/types";
+import type { Analysis, Item, Overrides, Progress, Review, SlotId } from "@/lib/types";
 import { AddDialog, type AddDraft } from "./AddDialog";
 import { BriefScreen } from "./BriefScreen";
 import { Connector } from "./Connector";
@@ -73,6 +73,7 @@ function AppInner() {
   const [error, setError] = useState<string | null>(null);
   const [runKey, setRunKey] = useState(0);
   const [loadingText, setLoadingText] = useState("");
+  const [progress, setProgress] = useState<Progress[]>([]);
   const [restored, setRestored] = useState(false);
   const [showRejected, setShowRejected] = useState(false);
   const [tab, setTab] = useState<"request" | "requirements" | "questions">("request");
@@ -157,6 +158,7 @@ function AppInner() {
     async (full: string, opts: { clientSpeaker?: string | null; keepEdits?: boolean; fromStage?: Stage } = {}) => {
       setError(null);
       setLoadingText(full);
+      setProgress([]);
       const back = opts.fromStage ?? "paste";
       const before = review ? new Map(review.slots.map((s) => [s.id, s.status])) : null;
       setStage("loading");
@@ -165,13 +167,37 @@ function AppInner() {
       try {
         const res = await fetch("/api/analyze", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", Accept: "application/x-ndjson" },
           body: JSON.stringify({ text: full, clientSpeaker: opts.clientSpeaker ?? null }),
         });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || "The review failed. Please try again.");
-        const a = data as Analysis;
-        const left = 1700 - (Date.now() - t0);
+        let a: Analysis | null = null;
+        if (!res.ok || !(res.headers.get("content-type") ?? "").includes("ndjson") || !res.body) {
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || "The review failed. Please try again.");
+          a = data as Analysis;
+        } else {
+          // Read the live steps line by line, then the result.
+          const reader = res.body.getReader();
+          const dec = new TextDecoder();
+          let buf = "";
+          for (;;) {
+            const { value, done } = await reader.read();
+            if (value) buf += dec.decode(value, { stream: true });
+            let nl: number;
+            while ((nl = buf.indexOf("\n")) >= 0) {
+              const line = buf.slice(0, nl).trim();
+              buf = buf.slice(nl + 1);
+              if (!line) continue;
+              const msg = JSON.parse(line);
+              if (msg.type === "progress") setProgress((ps) => [...ps, { step: msg.step, state: msg.state, detail: msg.detail }]);
+              else if (msg.type === "result") a = msg.analysis as Analysis;
+              else if (msg.type === "error") throw new Error(msg.error);
+            }
+            if (done) break;
+          }
+          if (!a) throw new Error("The review was cut off. Please try again.");
+        }
+        const left = 1500 - (Date.now() - t0);
         if (left > 0) await wait(left);
 
         let next = a.items;
@@ -306,7 +332,7 @@ function AppInner() {
               )}
               {stage === "loading" && (
                 <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
-                  <Loading text={loadingText} />
+                  <Loading text={loadingText} progress={progress} />
                 </motion.div>
               )}
               {stage === "review" && analysis && review && (

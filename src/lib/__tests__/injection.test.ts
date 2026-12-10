@@ -82,3 +82,29 @@ describe("prompt-injection guard", () => {
     expect(f.match(/<\/client_text>/g)).toHaveLength(1);
   });
 });
+
+describe("live progress", () => {
+  test("every pipeline step reports, in order, with real counts", async () => {
+    const events: { step: string; state: string; detail: string }[] = [];
+    await analyze(tricky, {
+      now: NOW,
+      onProgress: (p) => events.push(p),
+      modelCall: async () => ({
+        model: "mock-model",
+        output: {
+          deliverable_named: true,
+          items: [
+            { slot: "budget", statement: "Budget ₹5 lakh", quote: "budget confirmed at ₹5 lakh", polarity: "include", condition: "none" },
+            { slot: "goal", statement: "Website for a coaching centre in Haridwar", quote: "we run a coaching centre in Haridwar and need a website", polarity: "include", condition: "none" },
+          ],
+          vague_terms: [],
+        },
+      }),
+    });
+    const done = events.filter((e) => e.state !== "active").map((e) => e.step);
+    expect(done).toEqual(["read", "rules", "model", "verify", "decide"]);
+    expect(events.find((e) => e.step === "model" && e.state === "done")!.detail).toMatch(/mock-model proposed 2/);
+    expect(events.find((e) => e.step === "verify" && e.state !== "active")!.detail).toMatch(/1 removed/);
+    expect(events.at(-1)!.detail).toMatch(/instruction-like/);
+  });
+});
