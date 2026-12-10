@@ -54,10 +54,10 @@ export function HeroScene() {
         mx.set(0);
         my.set(0);
       }}
-      aria-hidden
     >
       <motion.div
         key={run}
+        aria-hidden
         className="absolute inset-0 origin-center scale-[0.78] sm:scale-100"
         style={{ rotateX: rx, rotateY: ry, transformStyle: "preserve-3d" }}
         animate={reduce ? undefined : { y: [0, -7, 0] }}
@@ -195,10 +195,9 @@ export function HeroScene() {
       <button
         onClick={() => setRun((r) => r + 1)}
         className="no-print absolute right-0 -bottom-7 rounded-[6px] px-2 py-1 text-[12px] font-medium text-ink-3 transition-colors hover:bg-paper hover:text-ink"
-        aria-hidden={false}
-        aria-label={t("replay")}
       >
-        ↻ {t("replay")}
+        <span aria-hidden>↻ </span>
+        {t("replay")}
       </button>
     </div>
   );

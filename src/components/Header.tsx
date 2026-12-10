@@ -98,7 +98,7 @@ function Settings() {
         onClick={() => setOpen((v) => !v)}
         className={`flex h-9 items-center gap-1.5 rounded-[9px] px-2.5 text-[13px] font-medium transition-colors ${open ? "bg-paper text-ink" : "text-ink-2 hover:bg-paper hover:text-ink"}`}
         aria-expanded={open}
-        aria-label={t("settings")}
+        aria-label={`${lang === "hi" ? "हिं" : "EN"}, ${t("settings")}`}
       >
         <span className="text-[14px]">{lang === "hi" ? "हिं" : "EN"}</span>
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
