@@ -11,6 +11,8 @@ Paste a client's email, WhatsApp chat or call notes (English or Hinglish). Brief
 5. Lets you edit everything and copy the brief or the questions in one click.
 6. Re-runs the review when you paste the client's reply, so the open decisions close one by one.
 
+**Live app:** https://briefready-nine-wheat.vercel.app (no sign-in; try the sample buttons)
+
 Built for CodeEncoders India 2026 (Round 2) by Team Cache Me Out.
 
 ## How it decides: the model proposes, code decides
@@ -48,6 +50,6 @@ No database. A request is sent to the server only to run the review, and e-mail 
 
 ## AI use disclosure
 
-- **In the product:** Google Gemini (`gemini-3.8-flash`, configurable) proposes requirements. Code verifies every quote and sets every status.
+- **In the product:** Google Gemini proposes requirements: `gemini-3.8-flash` first, falling back to `gemini-3.7-flash`, `gemini-3.5-flash` and `gemini-3.5-flash-lite` when a model is busy. Code verifies every quote and sets every status. If every model fails, the review runs on the rule check alone and says so on screen.
 - **In building it:** Claude (Anthropic) was used for planning, writing code, tests and reviewing the design, working with Jatin Prakash, who made the product decisions, tested it and is responsible for the submission.
 - Sample requests in the app are illustrative, written by us. They are not real client messages.
