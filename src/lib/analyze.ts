@@ -203,7 +203,7 @@ export async function analyze(rawText: string, opts: AnalyzeOptions = {}): Promi
     } catch (e) {
       const msg = e instanceof ModelError ? e.message : e instanceof Error ? e.message : "unknown";
       console.error("[analyze] model failed, using rules:", msg);
-      modelError = msg.replace(/AIza[\w-]{10,}/g, "[key]").slice(0, 400);
+      modelError = msg.replace(/AIza[\w-]{10,}|sk-or-[\w-]{10,}|gsk_[\w-]{10,}/g, "[key]").slice(0, 1500);
       const quota = /quota used up|RESOURCE_EXHAUSTED|\b429\b|quota/i.test(msg);
       notices.push(
         quota

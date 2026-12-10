@@ -97,16 +97,20 @@ describe("second provider (OpenAI-compatible, Groq by default)", () => {
 
   test("a model without schema support is asked again in plain JSON mode; code fences are removed", async () => {
     const formats: string[] = [];
+    const lists: unknown[] = [];
     vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
       const body = JSON.parse(String(init.body));
       formats.push(body.response_format.type);
+      lists.push(body.models);
       if (body.response_format.type === "json_schema") return new Response('{"error":{"message":"response_format json_schema is not supported by this model"}}', { status: 400 });
-      return new Response(JSON.stringify({ choices: [{ message: { content: "```json\n" + JSON.stringify(ANSWER) + "\n```" } }] }), { status: 200 });
+      return new Response(JSON.stringify({ model: "nvidia/nemotron-3.5-lightning:free", choices: [{ message: { content: "```json\n" + JSON.stringify(ANSWER) + "\n```" } }] }), { status: 200 });
     });
     const a = await analyze(TEXT, { now: NOW, fallback: fallbackConfig({ FALLBACK_API_KEY: "sk-or-v1-abc" }) });
     expect(formats).toEqual(["json_schema", "json_object"]);
     expect(a.mode).toBe("model");
-    expect(a.model).toBe("google/gemma-4-26b-a4b-it:free via OpenRouter");
+    // One request carries the whole list; OpenRouter reports which model answered.
+    expect(lists[0]).toEqual(["google/gemma-4-26b-a4b-it:free", "nvidia/nemotron-3.5-lightning:free", "openrouter/free"]);
+    expect(a.model).toBe("nvidia/nemotron-3.5-lightning:free via OpenRouter");
     expect(unfence("```json\n{}\n```")).toBe("{}");
   });
 

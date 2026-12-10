@@ -223,7 +223,7 @@ export function unfence(s: string): string {
 const UNSUPPORTED_FORMAT = /response_format|json_schema|structured output|not support.*(?:schema|format)|unsupported.*(?:schema|format)/i;
 
 /** One call to an OpenAI-compatible chat completions endpoint. Strict JSON schema first; plain JSON mode if the model does not support it. */
-async function callCompatible(cfg: FallbackConfig, model: string, system: string, user: string, timeoutMs: number): Promise<string> {
+async function callCompatible(cfg: FallbackConfig, model: string, system: string, user: string, timeoutMs: number): Promise<{ content: string; model: string }> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   const openrouter = cfg.baseUrl.includes("openrouter.ai");
@@ -237,7 +237,8 @@ async function callCompatible(cfg: FallbackConfig, model: string, system: string
         ...(openrouter ? { "HTTP-Referer": "https://briefready-nine-wheat.vercel.app", "X-Title": "BriefReady" } : {}),
       },
       body: JSON.stringify({
-        model,
+        // OpenRouter takes a list and moves to the next model itself when one is rate limited or down.
+        ...(openrouter && model.includes(",") ? { models: model.split(",") } : { model }),
         messages: [
           { role: "system", content: schemaMode ? system : `${system}\n\nAnswer with one JSON object only, matching this JSON schema:\n${JSON.stringify(STRICT_SCHEMA)}` },
           { role: "user", content: user },
@@ -253,11 +254,11 @@ async function callCompatible(cfg: FallbackConfig, model: string, system: string
     });
     const body = await res.text();
     if (!res.ok) throw new Error(`${res.status} ${body.slice(0, 400)}`);
-    const data = JSON.parse(body) as { choices?: { message?: { content?: string | null } }[]; error?: { message?: string } };
+    const data = JSON.parse(body) as { model?: string; choices?: { message?: { content?: string | null } }[]; error?: { message?: string } };
     if (data.error?.message) throw new Error(data.error.message);
     const content = data.choices?.[0]?.message?.content;
     if (!content) throw new Error("empty answer");
-    return unfence(content);
+    return { content: unfence(content), model: data.model || model };
   };
   try {
     try {
@@ -300,7 +301,11 @@ export async function extractWithModel(opts: {
   const primary = opts.model || DEFAULT_MODEL;
   const steps: Step[] = [
     ...(ai ? [primary, ...FALLBACK_MODELS.filter((m) => m !== primary)].map((m): Step => ({ provider: "gemini", model: m, label: m })) : []),
-    ...(opts.fallback ? opts.fallback.models.map((m): Step => ({ provider: "compat", model: m, label: `${m} via ${opts.fallback!.name}` })) : []),
+    ...(opts.fallback
+      ? opts.fallback.baseUrl.includes("openrouter.ai") && opts.fallback.models.length > 1
+        ? [{ provider: "compat" as const, model: opts.fallback.models.slice(0, 3).join(","), label: `${opts.fallback.name} free models` }]
+        : opts.fallback.models.map((m): Step => ({ provider: "compat", model: m, label: `${m} via ${opts.fallback!.name}` }))
+      : []),
   ];
   if (!steps.length) throw new ModelError("no model configured");
   const who = opts.clientName
@@ -331,8 +336,10 @@ export async function extractWithModel(opts: {
           ? `${user}\n\nYour previous answer was invalid (${lastError}). Return valid JSON that follows the schema.`
           : user;
         // Free models on the second provider can queue; they get a little longer.
-        const timeout = Math.min(opts.timeoutMs ?? (step.provider === "compat" ? 25_000 : 20_000), left);
+        // Free models on the second provider can queue; they get longer (OpenRouter tries its list within one call).
+        const timeout = Math.min(opts.timeoutMs ?? (step.provider === "compat" ? 38_000 : 20_000), left);
         let raw: string;
+        let answeredBy = label;
         if (step.provider === "gemini") {
           const call = ai!.models.generateContent({
             model,
@@ -348,10 +355,12 @@ export async function extractWithModel(opts: {
           });
           raw = (await withTimeout(call, timeout)).text ?? "";
         } else {
-          raw = await callCompatible(opts.fallback!, model, SYSTEM_PROMPT, contents, timeout);
+          const r = await callCompatible(opts.fallback!, model, SYSTEM_PROMPT, contents, timeout);
+          raw = r.content;
+          if (r.model !== model) answeredBy = `${r.model} via ${opts.fallback!.name}`;
         }
         const parsed = ModelOutput.safeParse(JSON.parse(raw));
-        if (parsed.success) return { output: parsed.data, model: label, attempts };
+        if (parsed.success) return { output: parsed.data, model: answeredBy, attempts };
         lastError = parsed.error.issues.slice(0, 3).map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
       } catch (e) {
         lastError = e instanceof Error ? e.message.slice(0, 400) : "unknown error";
