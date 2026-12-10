@@ -168,6 +168,7 @@ describe("support check on realistic model statements", () => {
     ["Client already has a logo", "We already have a logo", "design"],
     ["Website for the bakery's second outlet in Dehradun", "we’re opening a second outlet of our bakery in Dehradun", "goal"],
     ["Mobile-friendly design", "mobile friendly", "devices"],
+    ["Mobile friendly website", "mobile friendly", "devices"],
     ["One-page site", "Ek simple sa one-page site chahiye", "pages"],
     ["Four pages: Home, Menu, Gallery, Contact", "We need 4 pages: Home, Menu, Gallery and Contact", "pages"],
     ["Launch on 20 January 2027", "Launch is 20 Jan 2027", "deadline"],
