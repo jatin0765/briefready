@@ -164,8 +164,12 @@ export interface FallbackConfig {
 
 const PROVIDERS: Record<string, { baseUrl: string; models: string; name: string }> = {
   groq: { baseUrl: "https://api.groq.com/openai/v1", models: "openai/gpt-oss-120b,openai/gpt-oss-20b,qwen/qwen3.8-27b", name: "Groq" },
-  // "openrouter/free" routes each request to a free model that supports what the request needs (here, structured output).
-  openrouter: { baseUrl: "https://openrouter.ai/api/v1", models: "openrouter/free", name: "OpenRouter" },
+  // Small, fast free models with structured output first; "openrouter/free" (picks any free model) last.
+  openrouter: {
+    baseUrl: "https://openrouter.ai/api/v1",
+    models: "google/gemma-4-26b-a4b-it:free,nvidia/nemotron-3.5-lightning:free,openrouter/free",
+    name: "OpenRouter",
+  },
 };
 
 /**
@@ -243,6 +247,8 @@ async function callCompatible(cfg: FallbackConfig, model: string, system: string
         response_format: schemaMode ? { type: "json_schema", json_schema: { name: "requirements", strict: true, schema: STRICT_SCHEMA } } : { type: "json_object" },
         // GPT-OSS models reason before answering; low effort keeps a review fast, and the reasoning text is not needed.
         ...(/gpt-oss/i.test(model) && !openrouter ? { reasoning_effort: "low", include_reasoning: false } : {}),
+        // OpenRouter's common reasoning switch: think briefly and do not send the thinking back.
+        ...(openrouter ? { reasoning: { effort: "low", exclude: true } } : {}),
       }),
     });
     const body = await res.text();
@@ -324,7 +330,8 @@ export async function extractWithModel(opts: {
         const contents = lastError && !BUSY.test(lastError)
           ? `${user}\n\nYour previous answer was invalid (${lastError}). Return valid JSON that follows the schema.`
           : user;
-        const timeout = Math.min(opts.timeoutMs ?? 20_000, left);
+        // Free models on the second provider can queue; they get a little longer.
+        const timeout = Math.min(opts.timeoutMs ?? (step.provider === "compat" ? 25_000 : 20_000), left);
         let raw: string;
         if (step.provider === "gemini") {
           const call = ai!.models.generateContent({

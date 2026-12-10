@@ -193,7 +193,7 @@ The endpoint streams these steps as NDJSON when the client sends `Accept: applic
 | Name | Version | Used for |
 | --- | --- | --- |
 | Google Gemini API (`gemini-3.8-flash`) | GA model | Proposes requirements as structured JSON. Fallbacks: `gemini-3.7-flash`, `gemini-3.5-flash`, `gemini-3.5-flash-lite` |
-| OpenRouter (`openrouter/free`) or Groq (`openai/gpt-oss-120b`), optional | Free plans | Second provider when every Gemini model is out of quota or busy: OpenAI-compatible endpoint, strict JSON schema (plain JSON mode if a model lacks it). The live demo uses OpenRouter's free router. Any OpenAI-compatible provider can be set instead. |
+| OpenRouter (`openrouter/free`) or Groq (`openai/gpt-oss-120b`), optional | Free plans | Second provider when every Gemini model is out of quota or busy: OpenAI-compatible endpoint, strict JSON schema (plain JSON mode if a model lacks it). The live demo uses OpenRouter: Gemma 4 26B, then Nemotron 3.5 Lightning, then its free router. Any OpenAI-compatible provider can be set instead. |
 | `@google/genai` | 3.9.0 | Gemini SDK (structured output with a JSON schema, low thinking level) |
 | Next.js | 16.5.1 | App Router, route handlers on the Node.js runtime |
 | React | 19.3.1 | UI |

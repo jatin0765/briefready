@@ -89,7 +89,7 @@ describe("second provider (OpenAI-compatible, Groq by default)", () => {
     const or = fallbackConfig({ FALLBACK_API_KEY: "sk-or-v1-abc" })!;
     expect(or.name).toBe("OpenRouter");
     expect(or.baseUrl).toBe("https://openrouter.ai/api/v1");
-    expect(or.models).toEqual(["openrouter/free"]);
+    expect(or.models).toEqual(["google/gemma-4-26b-a4b-it:free", "nvidia/nemotron-3.5-lightning:free", "openrouter/free"]);
     // A custom address needs its own model list.
     expect(fallbackConfig({ FALLBACK_API_KEY: "x", FALLBACK_BASE_URL: "https://api.mistral.ai/v1" })).toBeNull();
     expect(fallbackConfig({ FALLBACK_API_KEY: "x", FALLBACK_BASE_URL: "https://api.mistral.ai/v1", FALLBACK_MODELS: "mistral-small-latest" })!.name).toBe("Mistral");
@@ -106,7 +106,7 @@ describe("second provider (OpenAI-compatible, Groq by default)", () => {
     const a = await analyze(TEXT, { now: NOW, fallback: fallbackConfig({ FALLBACK_API_KEY: "sk-or-v1-abc" }) });
     expect(formats).toEqual(["json_schema", "json_object"]);
     expect(a.mode).toBe("model");
-    expect(a.model).toBe("openrouter/free via OpenRouter");
+    expect(a.model).toBe("google/gemma-4-26b-a4b-it:free via OpenRouter");
     expect(unfence("```json\n{}\n```")).toBe("{}");
   });
 
