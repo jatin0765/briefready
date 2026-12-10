@@ -43,6 +43,10 @@ function unclearQuote(s: Review["slots"][number], request: string): string | und
     if (sentence) return sentence.length > 140 ? `…${request.slice(Math.max(a, v.start - 60), Math.min(b, v.end + 60)).trim()}…` : sentence;
   }
   if (v) return v.term;
+  if (/^(?:Online orders|Bookings) need/.test(s.reasons[0] ?? "")) {
+    const trigger = s.items.find((i) => i.polarity === "include" && (i.values.booking || i.values.commerce));
+    if (trigger) return trigger.quote;
+  }
   return s.items.find((i) => i.quote)?.quote;
 }
 
@@ -63,7 +67,10 @@ export function composeBrief(items: Item[], vague: VagueHit[], review: Review, r
     .map((s) => ({
       slot: s.id,
       label: s.label,
-      lines: items.filter((i) => i.slot === s.id && i.polarity === "include" && conf(i)).map(line),
+      lines: items
+        .filter((i) => i.slot === s.id && i.polarity === "include" && conf(i))
+        .map(line)
+        .filter((l, k, all) => all.findIndex((x) => x.text.toLowerCase() === l.text.toLowerCase()) === k),
     }))
     .filter((g) => g.lines.length > 0);
 

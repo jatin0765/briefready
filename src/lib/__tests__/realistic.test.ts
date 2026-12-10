@@ -1,0 +1,70 @@
+import { describe, expect, test } from "vitest";
+import { analyze } from "../analyze";
+import { composeBrief, briefToText } from "../brief";
+import { findVague } from "../lexicon";
+import { computeReview } from "../status";
+import { findAmounts } from "../values";
+
+const NOW = new Date("2026-12-10T23:50:00+05:30");
+
+// A long, realistic e-mail (written by us) that exposed five rule-check mistakes on 10 Dec.
+const EMAIL = `Subject: Website for our restaurant chain
+
+Hello,
+
+We run "Spice Route", a family restaurant with two branches in Dehradun (Rajpur Road and Clock Tower). We want a new website because our current one is old and does not open properly on phones.
+
+The website should have a Home page, Menu, Our Story, Gallery and a Contact page with both branch addresses and Google Maps. Customers should be able to book a table online for either branch. We do not want online food ordering right now because we already use Zomato and Swiggy.
+
+The design should feel premium and modern, something like a five-star hotel website. We have a logo and brand colours (maroon and gold). Our manager Neha will send the menu text and our photographer will share photos next week.
+
+We would like the site in English and Hindi. It must load fast and work well on mobile phones.
+
+Our budget is around 60,000 to 80,000 rupees. We want to launch before our anniversary on 15 February. Please also include basic SEO so people can find us on Google.
+
+Maybe later we will add a blog for recipes, but not now.
+
+Thanks,
+Arjun Mehta`;
+
+describe("long restaurant e-mail (rule check)", () => {
+  test("describing today's broken site is not an exclusion", async () => {
+    const a = await analyze(EMAIL, { now: NOW });
+    const excluded = a.items.filter((i) => i.polarity === "exclude").map((i) => i.statement);
+    expect(excluded.join(" ")).not.toMatch(/mobile/i);
+    expect(excluded.join(" ")).toMatch(/food ordering/i);
+    const r = computeReview(a.items, a.vague);
+    expect(r.slots.find((s) => s.id === "devices")!.status).toBe("confirmed");
+  });
+
+  test("the budget range keeps both ends; basic SEO is not a page-count word", async () => {
+    expect(findAmounts("Our budget is around 60,000 to 80,000 rupees")).toEqual([60000, 80000]);
+    expect(findVague("Please also include basic SEO").length).toBe(0);
+    expect(findVague("Keep it basic").length).toBe(1);
+    const a = await analyze(EMAIL, { now: NOW });
+    expect(a.items.find((i) => i.slot === "budget")!.statement).toBe("Budget: ₹60,000–₹80,000");
+  });
+
+  test("goal without the e-mail subject prefix; a page list is a page decision, not a feature", async () => {
+    const a = await analyze(EMAIL, { now: NOW });
+    const goals = a.items.filter((i) => i.slot === "goal").map((i) => i.statement);
+    expect(goals).toEqual(["Website for our restaurant chain"]);
+    expect(a.items.some((i) => i.slot === "features" && /Home page, Menu/.test(i.quote))).toBe(false);
+    expect(a.items.find((i) => i.slot === "pages" && /Home page/.test(i.quote))!.values.pageNames).toContain("our story");
+  });
+
+  test("the booking question quotes the booking line; the whole brief is sensible", async () => {
+    const a = await analyze(EMAIL, { now: NOW });
+    const r = computeReview(a.items, a.vague);
+    const b = composeBrief(a.items, a.vague, r, EMAIL);
+    const feat = b.unclear.find((u) => u.slot === "features")!;
+    expect(feat.reason).toMatch(/Bookings need payment/);
+    expect(feat.quote).toMatch(/book a table/);
+    expect(b.unclear.find((u) => u.slot === "deadline")!.reason).toMatch(/Year not stated/);
+    expect(b.optional.map((l) => l.text).join(" ")).toMatch(/Blog/);
+    expect(b.missing.map((m) => m.slot).sort()).toEqual(["done", "hosting", "revisions"]);
+    const devices = b.confirmed.find((g) => g.slot === "devices")!;
+    expect(devices.lines.length).toBe(1);
+    expect(briefToText(b)).not.toMatch(/EXPLICITLY EXCLUDED[\s\S]*mobile phones[\s\S]*OPTIONAL/);
+  });
+});

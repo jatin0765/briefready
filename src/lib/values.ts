@@ -36,7 +36,8 @@ export function findAmounts(text: string): number[] {
   const consumed: [number, number][] = [];
   let m: RegExpExecArray | null;
   while ((m = range.exec(t))) {
-    const hasCurrency = /₹|rs|inr/.test(m[0]);
+    // "60,000 to 80,000 rupees": the currency word after the range counts too.
+    const hasCurrency = /₹|rs|inr/.test(m[0]) || /^\s*(?:rupees?|rs\.?|inr|\/-)/.test(t.slice(m.index + m[0].length, m.index + m[0].length + 10));
     const mult2 = m[4] ? MULT[m[4]] : undefined;
     const mult1 = m[2] ? MULT[m[2]] : mult2;
     if (!hasCurrency && !mult1 && !mult2 && !/rupee|budget/.test(t)) continue;
@@ -107,7 +108,7 @@ export function findDates(text: string, ref: Date = new Date()): DateValue[] {
 const PAGE_NAMES = [
   "home", "homepage", "about us", "about page", "menu", "gallery", "photos", "contact", "contact us",
   "services", "blog", "shop", "store", "products", "product", "pricing", "faq", "faqs", "testimonials",
-  "reviews", "portfolio", "careers", "team", "booking", "locations", "outlets", "courses", "classes", "events",
+  "reviews", "portfolio", "careers", "team", "booking", "locations", "outlets", "courses", "classes", "events", "our story", "trainers", "pricing page",
 ];
 
 export function findPageNames(text: string): string[] {

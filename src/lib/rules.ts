@@ -87,6 +87,7 @@ export function cleanClause(s: string): string {
   let t = s
     .replace(/^(?:hi|hello|hey|dear|namaste|hii+)\b[^,.!]*[,!.]?\s*/i, "")
     .replace(/^(?:so|also|and|ok|okay|basically)\s+/i, "")
+    .replace(/^(?:subject|re|fwd?)\s*:\s*/i, "")
     .trim();
   t = t.replace(/\b(customers|users|visitors|people) should be able to\b/i, "$1 can");
   t = t.replace(/^it should\s+/i, "");
@@ -172,7 +173,15 @@ interface SlotRule {
 }
 
 const RULES: SlotRule[] = [
-  { slot: "goal", test: (c) => DELIVERABLE.test(c.text) && (BUSINESS.test(c.text) || PURPOSE.test(c.text)) },
+  {
+    slot: "goal",
+    test: (c) =>
+      DELIVERABLE.test(c.text) &&
+      (BUSINESS.test(c.text) || PURPOSE.test(c.text)) &&
+      // A page list or a design line belongs to those decisions, not to the goal.
+      extractValues(c.text).pageNames.length < 2 &&
+      !/(?<![\p{L}])(?:should have|must have|design|look and feel|feel|colou?rs?|logo)(?![\p{L}])/iu.test(c.text),
+  },
   {
     slot: "pages",
     test: (c) => {
@@ -187,6 +196,9 @@ const RULES: SlotRule[] = [
     test: (c) => {
       if (!FEATURE_HINT.test(c.text)) return false;
       if (/^(?:[\p{L}]+\s){0,2}(?:show|display)\b/iu.test(c.text) && !/order|book|pay/i.test(c.text)) return false;
+      // A list of pages ("Home, Menu, Gallery and a Contact page with Google Maps") is a page decision.
+      const v = extractValues(c.text);
+      if (v.pageNames.length >= 3 && !v.commerce && !v.booking && !v.payment) return false;
       return true;
     },
   },

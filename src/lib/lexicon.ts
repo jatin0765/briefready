@@ -48,6 +48,10 @@ export function findVague(text: string, allowed?: (start: number, end: number) =
         const near = text.slice(Math.max(0, start - 40), end + 40).toLowerCase();
         if (!/budget|price|cost|pay|rate|charges?|paisa|paise|rs|₹/.test(near)) continue;
       }
+      if (t.slot === "pages") {
+        const next = text.slice(end, end + 20).toLowerCase();
+        if (/^\s*(?:seo|features?|functionality|forms?|contact form|info|information|details|maintenance|support|analytics|hosting|setup|training|changes|edits|animations?|integrations?|admin|dashboard|booking|payments?|chatbot|search)\b/.test(next)) continue;
+      }
       if (t.slot === "deadline" && /^(fast|quick)$/i.test(m[0])) {
         const near = text.slice(end, end + 25).toLowerCase();
         // "fast loading" is about performance, not the deadline
@@ -68,7 +72,7 @@ export function findVague(text: string, allowed?: (start: number, end: number) =
 
 /** Words that mark something as not wanted (English and Hinglish). */
 export const EXCLUDE_RE =
-  /(?<![\p{L}])(?:no|not|don'?t|do not|doesn'?t|without|nahi|nahin|nhi|mat|skip|exclude|excluding|except)(?![\p{L}])/iu;
+  /(?<![\p{L}])(?:no|don'?t|do not|without|nahi|nahin|nhi|mat|skip|exclude|excluding|except|not (?:needed|required|wanted|necessary|interested|planned)|(?:doesn'?t|does not|not) (?:want|need|require|include|add)|not (?:\p{L}+ ){0,2}(?:needed|required|wanted|necessary))(?![\p{L}])/iu;
 
 /** Words that make a requirement optional or conditional. */
 export const OPTIONAL_RE =
