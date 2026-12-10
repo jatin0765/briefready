@@ -208,7 +208,7 @@ The endpoint streams these steps as NDJSON when the client sends `Accept: applic
 | Vercel | Hobby | Hosting and deployment from GitHub |
 | GitHub | | Source code |
 
-**Datasets:** none. **Templates:** the brief and question templates are our own (`src/lib/brief.ts`, `src/lib/questions.ts`). The 4 sample requests and the 10 evaluation requests were written by the team and are illustrative, not real client messages.
+**Datasets:** none. **Templates:** the brief and question templates are our own (`src/lib/brief.ts`, `src/lib/questions.ts`). The 5 sample requests and the 10 evaluation requests were written by the team and are illustrative, not real client messages.
 
 ## Evaluation
 
