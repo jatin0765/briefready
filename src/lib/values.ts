@@ -92,10 +92,14 @@ export function findDates(text: string, ref: Date = new Date()): DateValue[] {
     .filter((r) => !/^(?:today|now|tonight)$/i.test(r.text.trim()))
     // "in 3 weeks" is a duration, kept as said, not turned into a calendar date
     .filter((r) => findDurations(r.text).length === 0)
+    // "January 1.5L" or "March 25k": the number is an amount, not a day.
+    .filter((r) => !/^(?:\.\d|\s?(?:k|l|lakh|lac|cr|crore|thousand|hazaar|rs|inr|₹)(?![\p{L}]))/iu.test(text.slice(r.index + r.text.length)))
     .map((r) => {
       const d = r.start.date();
       const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      return { text: r.text, hasYear: r.start.isCertain("year"), iso };
+      // Only a four-digit year counts as stated: "20 January 20" could be read as 2020, which the client did not mean.
+      const hasYear = r.start.isCertain("year") && /(?<!\d)(?:19|20)\d{2}(?!\d)/.test(r.text);
+      return { text: r.text, hasYear, hasDay: r.start.isCertain("day"), iso };
     });
 }
 

@@ -11,6 +11,15 @@ export function formatDate(iso: string): string {
   return `${d} ${MONTHS[m - 1]} ${y}`;
 }
 
+/** "20 January 2027", or "January 2027" when the client gave no day. */
+export function formatDateValue(d: { iso: string; hasDay?: boolean }): string {
+  if (d.hasDay === false) {
+    const [y, m] = d.iso.split("-").map(Number);
+    return `${MONTHS[m - 1]} ${y}`;
+  }
+  return formatDate(d.iso);
+}
+
 /** yyyy-mm-dd → "20 January" (no year). */
 export function formatDayMonth(iso: string): string {
   const [, m, d] = iso.split("-").map(Number);

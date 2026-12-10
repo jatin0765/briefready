@@ -23,6 +23,8 @@ export type ValueKind = "date" | "count" | "reference" | "amount" | "decision";
 export interface DateValue {
   text: string;
   hasYear: boolean;
+  /** False for "January 2027": no day was given, so none is shown. */
+  hasDay?: boolean;
   /** ISO date (yyyy-mm-dd) as chrono resolved it, forward from today. */
   iso: string;
 }

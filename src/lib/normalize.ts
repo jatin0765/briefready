@@ -68,8 +68,9 @@ export function normalize(input: string): Normalized {
     }
 
     const mapped = mapChar(raw).normalize("NFKC").toLowerCase();
-    for (const c of mapped) {
-      out.push(c);
+    // One map entry per UTF-16 unit, so emoji and other astral characters keep the offsets aligned.
+    for (let j = 0; j < mapped.length; j++) {
+      out.push(mapped[j]);
       map.push(start);
     }
   }

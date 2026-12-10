@@ -1,7 +1,7 @@
 import { CONDITIONAL_RE, EXCLUDE_RE, OPTIONAL_RE } from "./lexicon";
 import type { Condition, Item, Polarity, SlotId } from "./types";
 import { extractValues } from "./values";
-import { formatINR, formatDate } from "./format";
+import { formatINR, formatDateValue } from "./format";
 
 export interface Clause {
   start: number;
@@ -109,7 +109,7 @@ function statementFor(slot: SlotId, c: Clause, polarity: Polarity): string {
       if (v.durations.length && !v.dates.length) return `Needed ${v.durations[0].replace(/^(?:we need it|need it)\s+/i, "")}`;
       if (v.dates.length) {
         const d = v.dates[0];
-        return d.hasYear ? `Live by ${formatDate(d.iso)}` : `Live by ${d.text.replace(/^(?:on|by|before)\s+/i, "")} (year not stated)`;
+        return d.hasYear ? `Live by ${formatDateValue(d)}` : `Live by ${d.text.replace(/^(?:on|by|before)\s+/i, "")} (year not stated)`;
       }
       if (v.durations.length) return `Delivery ${v.durations[0]}`;
       return cleanClause(t);
