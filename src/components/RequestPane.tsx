@@ -1,0 +1,182 @@
+"use client";
+
+import { useEffect, useMemo, useRef } from "react";
+import { clientRanges, inRanges, parseSpeakers } from "@/lib/speakers";
+import { itemState } from "@/lib/status";
+import type { Analysis, Item, VagueHit } from "@/lib/types";
+
+interface Span {
+  start: number;
+  end: number;
+  items: Item[];
+  vague: VagueHit[];
+  client: boolean;
+}
+
+function buildSpans(text: string, items: Item[], vague: VagueHit[], ranges: [number, number][]): Span[] {
+  const cuts = new Set<number>([0, text.length]);
+  for (const r of [...items, ...vague]) {
+    cuts.add(r.start);
+    cuts.add(r.end);
+  }
+  for (const [s, e] of ranges) {
+    cuts.add(s);
+    cuts.add(e);
+  }
+  const pts = [...cuts].filter((n) => n >= 0 && n <= text.length).sort((a, b) => a - b);
+  const spans: Span[] = [];
+  for (let k = 0; k < pts.length - 1; k++) {
+    const a = pts[k];
+    const b = pts[k + 1];
+    if (a === b) continue;
+    const its = items.filter((i) => i.start <= a && i.end >= b);
+    const vg = vague.filter((v) => v.start <= a && v.end >= b);
+    const client = inRanges(ranges, a, b);
+    const prev = spans[spans.length - 1];
+    const same =
+      prev &&
+      prev.client === client &&
+      prev.items.length === its.length &&
+      prev.items.every((x, i) => x.id === its[i].id) &&
+      prev.vague.length === vg.length &&
+      prev.vague.every((x, i) => x.id === vg[i].id);
+    if (same) prev.end = b;
+    else spans.push({ start: a, end: b, items: its, vague: vg, client });
+  }
+  return spans;
+}
+
+export function RequestPane({
+  analysis,
+  items,
+  selected,
+  hovered,
+  onSelect,
+  onSelectSlot,
+  onHover,
+  runKey,
+  onChangeClient,
+}: {
+  analysis: Analysis;
+  items: Item[];
+  selected: string | null;
+  hovered: string | null;
+  onSelect: (id: string | null) => void;
+  onSelectSlot: (slot: VagueHit["slot"]) => void;
+  onHover: (id: string | null) => void;
+  runKey: number;
+  onChangeClient: (name: string) => void;
+}) {
+  const text = analysis.text;
+  const ranges = useMemo(() => {
+    const { segments } = parseSpeakers(text);
+    return clientRanges(segments, analysis.clientSpeaker);
+  }, [text, analysis.clientSpeaker]);
+  const spans = useMemo(() => buildSpans(text, items, analysis.vague, ranges), [text, items, analysis.vague, ranges]);
+  const states = useMemo(() => new Map(items.map((i) => [i.id, itemState(i, analysis.vague)])), [items, analysis.vague]);
+  const refs = useRef(new Map<string, HTMLElement>());
+  const focus = selected ?? hovered;
+
+  useEffect(() => {
+    if (!selected) return;
+    const el = refs.current.get(selected);
+    if (!el) return;
+    el.scrollIntoView({ block: "center", behavior: "smooth" });
+    el.classList.remove("mark-pulse");
+    void el.offsetWidth;
+    el.classList.add("mark-pulse");
+  }, [selected]);
+
+  let markIndex = 0;
+  refs.current.clear();
+
+  return (
+    <section aria-label="Client request with highlights" className="paper flex min-h-0 flex-col overflow-clip lg:sticky lg:top-[72px] lg:max-h-[calc(100vh-168px)]">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-rule-2 px-5 py-3">
+        <h2 className="text-[13px] font-semibold text-ink">Client request</h2>
+        <div className="flex items-center gap-3 text-[11.5px] text-ink-2">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-4 rounded-[2px] bg-mint" /> Confirmed
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-4 rounded-[2px] bg-amber" /> Unclear
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="underline decoration-wavy decoration-[#c98a00] underline-offset-2">vague</span> word
+          </span>
+        </div>
+      </header>
+
+      {analysis.speakers.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-rule-2 bg-desk/50 px-5 py-2 text-[12.5px] text-ink-2">
+          <span>Chat detected. Only the client&apos;s lines count as evidence. The client is</span>
+          {analysis.speakers.map((sp) => (
+            <button
+              key={sp.name}
+              onClick={() => sp.name !== analysis.clientSpeaker && onChangeClient(sp.name)}
+              className={`rounded-[6px] px-2 py-0.5 font-medium transition-colors ${sp.name === analysis.clientSpeaker ? "bg-ink text-white" : "bg-paper text-ink-2 ring-1 ring-rule hover:bg-white"}`}
+              aria-pressed={sp.name === analysis.clientSpeaker}
+            >
+              {sp.name}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="scroll-thin min-h-0 flex-1 px-6 py-5 sm:px-8 sm:py-7 lg:overflow-y-auto">
+        <p className="font-serif text-[17.5px] leading-[1.8] whitespace-pre-wrap text-ink [font-variation-settings:'opsz'_18]" key={runKey}>
+          {spans.map((sp) => {
+            const chunk = text.slice(sp.start, sp.end);
+            if (!sp.client) {
+              return (
+                <span key={sp.start} className="text-ink-3/80">
+                  {chunk}
+                </span>
+              );
+            }
+            if (sp.items.length === 0 && sp.vague.length === 0) return <span key={sp.start}>{chunk}</span>;
+            const best = [...sp.items].sort((a, b) => a.end - a.start - (b.end - b.start))[0];
+            const anyConfirmed = sp.items.some((i) => states.get(i.id)?.status === "confirmed");
+            const cls = ["mark", "mark-sweep"];
+            if (sp.items.length) cls.push(anyConfirmed ? "mark-confirmed" : "mark-unclear");
+            if (sp.vague.length) cls.push("mark-unclear", "mark-vague");
+            const isFocus = focus && sp.items.some((i) => i.id === focus);
+            if (isFocus) cls.push("mark-active");
+            else if (focus) cls.push("mark-dim");
+            const delay = 120 + markIndex++ * 70;
+            return (
+              <span
+                key={sp.start}
+                ref={(el) => {
+                  if (!el) return;
+                  for (const i of sp.items) if (!refs.current.has(i.id)) refs.current.set(i.id, el);
+                }}
+                className={cls.join(" ")}
+                style={{ animationDelay: `${delay}ms` }}
+                role="button"
+                tabIndex={0}
+                title={
+                  sp.vague.length
+                    ? `“${sp.vague[0].term}” is vague: ${sp.items.length ? "" : "no concrete value given"}`
+                    : sp.items.map((i) => i.statement).join(" · ")
+                }
+                onMouseEnter={() => best && onHover(best.id)}
+                onMouseLeave={() => onHover(null)}
+                onClick={() => (best ? onSelect(best.id === selected ? null : best.id) : onSelectSlot(sp.vague[0].slot))}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    if (best) onSelect(best.id);
+                    else onSelectSlot(sp.vague[0].slot);
+                  }
+                }}
+              >
+                {chunk}
+              </span>
+            );
+          })}
+        </p>
+      </div>
+    </section>
+  );
+}

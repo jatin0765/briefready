@@ -1,26 +1,175 @@
 @import "tailwindcss";
 
+@theme {
+  --color-paper: #fbfbf9;
+  --color-desk: #f1f2ef;
+  --color-ink: #13213c;
+  --color-ink-2: #3d4a63;
+  --color-ink-3: #6b768a;
+  --color-rule: #dadde3;
+  --color-rule-2: #e8eaee;
+  --color-teal: #0f766e;
+  --color-teal-2: #0b5f58;
+  --color-mint: #cdefe0;
+  --color-mint-2: #e6f7ef;
+  --color-amber: #fde7b0;
+  --color-amber-2: #fef4da;
+  --color-amber-ink: #8a5a00;
+  --color-rose: #9f1d35;
+  --color-rose-bg: #f6d3d6;
+  --color-rose-2: #fbecee;
+  --color-slate: #eef0f3;
+
+  --font-serif: "Newsreader Variable", "Newsreader", Georgia, "Times New Roman", serif;
+  --font-sans: "Hanken Grotesk Variable", "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--color-desk);
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background:
+    radial-gradient(1200px 600px at 15% -10%, #ffffff 0%, transparent 60%),
+    var(--color-desk);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "ss01", "cv11";
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--color-mint);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-teal);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* A sheet of paper resting on the desk: layered, soft shadow, no glass. */
+.paper {
+  background: var(--color-paper);
+  border: 1px solid var(--color-rule);
+  border-radius: 10px;
+  box-shadow:
+    0 1px 0 rgba(19, 33, 60, 0.04),
+    0 2px 4px -1px rgba(19, 33, 60, 0.05),
+    0 12px 28px -12px rgba(19, 33, 60, 0.18);
+}
+
+.paper-lined {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(1.75em - 1px),
+    rgba(19, 33, 60, 0.05) calc(1.75em - 1px),
+    rgba(19, 33, 60, 0.05) 1.75em
+  );
+  background-attachment: local;
+}
+
+/* Marker highlights. The sweep draws each one left to right like a real marker stroke. */
+.mark {
+  border-radius: 3px;
+  padding: 0.06em 0.08em;
+  margin: 0 -0.08em;
+  background-repeat: no-repeat;
+  background-position: 0 62%;
+  background-size: 100% 78%;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  cursor: pointer;
+  transition: box-shadow 160ms var(--ease-out-soft), filter 160ms var(--ease-out-soft);
+}
+.mark-confirmed {
+  background-image: linear-gradient(100deg, rgba(205, 239, 224, 0.75), #bfe9d6 6%, #cdefe0 94%, rgba(205, 239, 224, 0.6));
+}
+.mark-unclear {
+  background-image: linear-gradient(100deg, rgba(253, 231, 176, 0.75), #fbdf98 6%, #fde7b0 94%, rgba(253, 231, 176, 0.6));
+}
+.mark-vague {
+  text-decoration: underline wavy #c98a00;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+.mark-active.mark-confirmed {
+  background-image: linear-gradient(#a6e0c6, #a6e0c6);
+}
+.mark-active.mark-unclear {
+  background-image: linear-gradient(#f9d57e, #f9d57e);
+}
+.mark-active {
+  box-shadow: inset 0 -2px 0 var(--color-ink);
+}
+.mark-dim {
+  filter: saturate(0.4) opacity(0.55);
+}
+
+@keyframes sweep {
+  from {
+    background-size: 0% 78%;
+  }
+  to {
+    background-size: 100% 78%;
+  }
+}
+.mark-sweep {
+  animation: sweep 520ms var(--ease-out-soft) both;
+}
+
+@keyframes pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(19, 33, 60, 0.5);
+  }
+  100% {
+    box-shadow: 0 0 0 10px rgba(19, 33, 60, 0);
+  }
+}
+.mark-pulse {
+  animation: pulse-ring 700ms var(--ease-out-soft) 1;
+}
+
+/* Slot tiles flip in 3D when their status changes. */
+.tile-scene {
+  perspective: 700px;
+}
+.tile-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.missing-dash {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0 6px,
+    rgba(159, 29, 53, 0.05) 6px 12px
+  );
+}
+
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: #c9ced8 transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mark-sweep,
+  .mark-pulse {
+    animation: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
 }

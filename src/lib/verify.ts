@@ -1,0 +1,114 @@
+import { findQuote } from "./quote";
+import { normalize } from "./normalize";
+import { SLOT_BY_ID } from "./slots";
+import type { SlotId } from "./types";
+import { numbersIn } from "./values";
+
+const STOP = new Set(
+  "a an the and or of to for in on at by with from is are be been it its this that these those our your their my we you they i he she them us as can could should would will shall may might must do does did has have had not no yes but if so than then there here also very just only about into out up down over all any each some more most other such own same too what which who whom when where why how per via etc please want wants need needs needed like".split(" "),
+);
+
+/** Common Hinglish words and the English words a statement may use for them. */
+const HINGLISH: Record<string, string[]> = {
+  chahiye: ["need", "want", "require", "required"],
+  nahi: ["no", "not", "without"],
+  nahin: ["no", "not", "without"],
+  nhi: ["no", "not", "without"],
+  jaldi: ["soon", "quick", "quickly", "asap", "fast", "urgent"],
+  sasta: ["cheap", "low", "affordable"],
+  dikhana: ["show", "display"],
+  dikhe: ["show", "display"],
+  bechna: ["sell", "selling"],
+  ghar: ["home"],
+  saath: ["with"],
+  sath: ["with"],
+  bhi: ["also"],
+  aur: ["and"],
+  ek: ["one", "single"],
+  do: ["two"],
+  teen: ["three"],
+  site: ["website"],
+  website: ["site"],
+};
+
+/** Crude stemmer: good enough to match "ordering" with "order", "cakes" with "cake". */
+export function stem(w: string): string {
+  let s = w.toLowerCase();
+  if (s.length > 5 && s.endsWith("ing")) s = s.slice(0, -3);
+  else if (s.length > 4 && s.endsWith("ies")) s = s.slice(0, -3) + "y";
+  else if (s.length > 4 && s.endsWith("es") && /(?:ch|sh|x|ss)es$/.test(s)) s = s.slice(0, -2);
+  else if (s.length > 3 && s.endsWith("s") && !s.endsWith("ss")) s = s.slice(0, -1);
+  else if (s.length > 4 && s.endsWith("ed")) s = s.slice(0, -2);
+  if (s.length > 4 && s.endsWith("ly")) s = s.slice(0, -2);
+  return s;
+}
+
+function words(text: string): string[] {
+  return (normalize(text).text.match(/[\p{L}]+/gu) ?? []).filter((w) => w.length > 1);
+}
+
+export interface SupportResult {
+  ok: boolean;
+  reason?: string;
+}
+
+/**
+ * Deterministic support check: every number in the statement must be in the
+ * quote, and most content words of the statement must be in the quote (or be
+ * generic words for that slot). This catches statements that add details the
+ * client never said. It can only stop an item being Confirmed, never confirm one.
+ */
+export function supportCheck(statement: string, quote: string, slot: SlotId): SupportResult {
+  const qNums = numbersIn(quote);
+  for (const n of numbersIn(statement)) {
+    if (!qNums.some((q) => Math.abs(q - n) < 1e-6)) {
+      return { ok: false, reason: `“${n.toLocaleString("en-IN")}” is not in the client's words` };
+    }
+  }
+
+  const quoteStems = new Set<string>();
+  for (const w of words(quote)) {
+    quoteStems.add(stem(w));
+    for (const syn of HINGLISH[w] ?? []) quoteStems.add(stem(syn));
+  }
+  const vocab = new Set(SLOT_BY_ID[slot].vocab.map(stem));
+  const content = words(statement).filter((w) => !STOP.has(w));
+  const required = content.filter((w) => !vocab.has(stem(w)));
+  if (required.length === 0) return { ok: true };
+  const found = required.filter((w) => quoteStems.has(stem(w)));
+  const ratio = found.length / required.length;
+  if (ratio >= 0.6) return { ok: true };
+  const missing = required.filter((w) => !quoteStems.has(stem(w)));
+  return { ok: false, reason: `“${missing.slice(0, 3).join(", ")}” not found in the quote` };
+}
+
+export interface Located {
+  start: number;
+  end: number;
+  text: string;
+}
+
+/** Find the quote in the original text, restricted to the client's own lines. */
+export function locate(
+  text: string,
+  quote: string,
+  inClient: (s: number, e: number) => boolean,
+): { found: Located | null; reason?: string } {
+  const pre = normalize(text);
+  const m = findQuote(text, quote, undefined, pre);
+  if (!m) return { found: null, reason: "Quote not found in the request" };
+  if (!inClient(m.start, m.end)) {
+    // Try other occurrences inside the client's lines.
+    let from = m.end;
+    while (from < text.length) {
+      const next = findQuote(text.slice(from), quote, undefined);
+      if (!next) break;
+      const s = from + next.start;
+      const e = from + next.end;
+      if (inClient(s, e)) return { found: { start: s, end: e, text: text.slice(s, e) } };
+      from = e;
+    }
+    return { found: null, reason: "Quote is not from the client" };
+  }
+  return { found: m };
+}

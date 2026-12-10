@@ -1,0 +1,137 @@
+export type SlotId =
+  | "goal"
+  | "pages"
+  | "features"
+  | "budget"
+  | "deadline"
+  | "content"
+  | "design"
+  | "done"
+  | "hosting"
+  | "devices"
+  | "languages"
+  | "revisions";
+
+export type Priority = 1 | 2 | 3;
+export type Polarity = "include" | "exclude";
+export type Condition = "none" | "conditional" | "optional";
+export type Source = "model" | "rules" | "user";
+
+/** What kind of concrete value settles a vague word. */
+export type ValueKind = "date" | "count" | "reference" | "amount" | "decision";
+
+export interface DateValue {
+  text: string;
+  hasYear: boolean;
+  /** ISO date (yyyy-mm-dd) as chrono resolved it, forward from today. */
+  iso: string;
+}
+
+export interface Values {
+  amounts: number[];
+  counts: number[];
+  dates: DateValue[];
+  durations: string[];
+  /** Page or screen names found in the quote (Home, Menu, Contact...). */
+  pageNames: string[];
+  /** True if the quote names a design reference (a URL, "like X", colours). */
+  reference: boolean;
+  /** Payment / fulfilment decisions found in the quote. */
+  payment: boolean;
+  fulfilment: boolean;
+  /** Ordering goods: needs payment and delivery or pickup decided. */
+  commerce: boolean;
+  /** Booking a service or slot: needs payment decided. */
+  booking: boolean;
+}
+
+/** A requirement whose quote was found in the client's own words. */
+export interface Item {
+  id: string;
+  slot: SlotId;
+  statement: string;
+  quote: string;
+  start: number;
+  end: number;
+  polarity: Polarity;
+  condition: Condition;
+  source: Source;
+  values: Values;
+  /** Reasons the verifier could not confirm it: "support", "year". */
+  checks: string[];
+  edited?: boolean;
+  userConfirmed?: boolean;
+}
+
+export interface VagueHit {
+  id: string;
+  term: string;
+  start: number;
+  end: number;
+  slot: SlotId;
+  needs: ValueKind;
+}
+
+export interface Rejected {
+  statement: string;
+  quote: string;
+  reason: string;
+}
+
+export interface Speaker {
+  name: string;
+  lines: number;
+  words: number;
+}
+
+export interface Analysis {
+  text: string;
+  mode: "model" | "rules";
+  model?: string;
+  items: Item[];
+  vague: VagueHit[];
+  rejected: Rejected[];
+  speakers: Speaker[];
+  clientSpeaker: string | null;
+  /** True when no deliverable (website, app...) is named at all. */
+  insufficient: boolean;
+  notices: string[];
+  ms: number;
+}
+
+export type SlotStatus = "confirmed" | "unclear" | "missing" | "na";
+export type SlotTag = "conflict" | "check" | "optional" | "vague" | "year";
+
+export interface Question {
+  id: string;
+  slot: SlotId;
+  priority: Priority;
+  text: string;
+  why: string;
+}
+
+export interface SlotState {
+  id: SlotId;
+  label: string;
+  priority: Priority;
+  status: SlotStatus;
+  tags: SlotTag[];
+  /** Plain-language reasons the slot is not Confirmed. */
+  reasons: string[];
+  items: Item[];
+  vague: VagueHit[];
+  naReason?: string;
+  question?: Question;
+}
+
+export interface Review {
+  slots: SlotState[];
+  coverage: { confirmed: number; applicable: number; percent: number };
+  readiness: { ready: boolean; openP1: SlotId[]; conflicts: number };
+  questions: Question[];
+}
+
+export interface Overrides {
+  /** Slots the user marked Not applicable, with the reason. */
+  na: Partial<Record<SlotId, string>>;
+}

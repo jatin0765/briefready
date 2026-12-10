@@ -1,36 +1,53 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BriefReady
 
-## Getting Started
+Turn a vague client request for a website into a draft brief you can quote from.
 
-First, run the development server:
+Paste a client's email, WhatsApp chat or call notes (English or Hinglish). BriefReady:
+
+1. Shows the original request with every extracted requirement highlighted in place.
+2. Separates **Confirmed** requirements from **Unclear** wording and **Missing** decisions, across 12 decisions a website quote depends on.
+3. Builds a draft brief from Confirmed items only, plus a deliverables checklist.
+4. Writes up to 7 prioritised questions to send back to the client.
+5. Lets you edit everything and copy the brief or the questions in one click.
+6. Re-runs the review when you paste the client's reply, so the open decisions close one by one.
+
+Built for CodeEncoders India 2026 (Round 2) by Team Cache Me Out.
+
+## How it decides: the model proposes, code decides
+
+| Step | What happens | Where |
+| --- | --- | --- |
+| Speaker check | Chat lines like `Priya:` or `[10:05] Rahul:` are split by speaker. Only the client's lines count as evidence. | `src/lib/speakers.ts` |
+| Extraction | Gemini returns requirements as JSON (slot, statement, exact quote, include or exclude, optional or conditional), validated with Zod, with one retry. | `src/lib/model.ts` |
+| Quote verification | Each quote must be found in the client's own words after normalising case, curly quotes, dashes and spacing. If not, the item is removed and shown as removed. | `src/lib/quote.ts`, `src/lib/verify.ts` |
+| Support check | Every number in a statement must be in its quote, and most content words must be too. Otherwise the item can only be Unclear. | `src/lib/verify.ts` |
+| Rule check | Deterministic rules find budgets (₹25,000/-, 25k, 1.5L), page counts, dates, durations, languages, devices and payment decisions. They run the whole review when no model is available, and act as a recall guard next to the model. | `src/lib/rules.ts`, `src/lib/values.ts` |
+| Vague words | A lexicon (modern, simple, quickly, flexible, jaldi...) marks words that are only settled by a concrete value in the same slot: "quickly" needs a dated deadline, "simple" needs a page count. | `src/lib/lexicon.ts` |
+| Status rules | Confirmed, Unclear (vague, conflict, check, optional, no year) or Missing per slot. A date without a year never counts as a deadline. Online orders need payment and delivery or pickup decided. | `src/lib/status.ts` |
+| Indicators | Coverage = Confirmed ÷ applicable slots. Quote readiness is Blocked while any must-have slot is open or a conflict exists. | `src/lib/status.ts` |
+| Brief and questions | Templates only. Nothing the client did not say is added. | `src/lib/brief.ts`, `src/lib/questions.ts` |
+
+## Run it locally
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # add your Gemini API key (optional)
+npm run dev                  # http://localhost:3000
+npm test                     # engine tests
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Without `GEMINI_API_KEY` the app runs in rule-check-only mode, and says so on screen.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Stack
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Next.js 16 (App Router, route handler on the Node.js runtime), React 19, TypeScript, Tailwind CSS 4, Motion for React, Zod, chrono-node, @google/genai (Gemini), Vitest. Fonts: Newsreader and Hanken Grotesk (self-hosted via Fontsource). Hosted on Vercel.
 
-## Learn More
+## Privacy
 
-To learn more about Next.js, take a look at the following resources:
+No database. A request is sent to the server only to run the review, and e-mail addresses and phone numbers are masked in the copy sent to the model. The last review is kept in your own browser (localStorage) so a refresh does not lose it.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## AI use disclosure
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **In the product:** Google Gemini (`gemini-3.8-flash`, configurable) proposes requirements. Code verifies every quote and sets every status.
+- **In building it:** Claude (Anthropic) was used for planning, writing code, tests and reviewing the design, working with Jatin Prakash, who made the product decisions, tested it and is responsible for the submission.
+- Sample requests in the app are illustrative, written by us. They are not real client messages.

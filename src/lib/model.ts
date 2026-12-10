@@ -1,0 +1,139 @@
+import { GoogleGenAI } from "@google/genai";
+import { z } from "zod";
+import { SLOTS, SLOT_IDS } from "./slots";
+
+export const DEFAULT_MODEL = "gemini-3.8-flash";
+
+export const ModelItem = z.object({
+  slot: z.enum(SLOT_IDS as [string, ...string[]]),
+  statement: z.string().min(2).max(200),
+  quote: z.string().min(2).max(400),
+  polarity: z.enum(["include", "exclude"]),
+  condition: z.enum(["none", "conditional", "optional"]),
+});
+
+export const ModelOutput = z.object({
+  deliverable_named: z.boolean(),
+  items: z.array(ModelItem).max(40),
+  vague_terms: z
+    .array(z.object({ term: z.string().min(2).max(40), slot: z.enum(SLOT_IDS as [string, ...string[]]) }))
+    .max(20)
+    .default([]),
+});
+export type ModelOutput = z.infer<typeof ModelOutput>;
+
+const JSON_SCHEMA = {
+  type: "object",
+  properties: {
+    deliverable_named: { type: "boolean", description: "True if the text names any deliverable (website, site, page, store, app...)." },
+    items: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          slot: { type: "string", enum: SLOT_IDS },
+          statement: { type: "string", description: "One short requirement in plain English, at most 12 words, using only facts in the quote." },
+          quote: { type: "string", description: "Exact words copied from the client's text that state this requirement." },
+          polarity: { type: "string", enum: ["include", "exclude"] },
+          condition: { type: "string", enum: ["none", "conditional", "optional"] },
+        },
+        required: ["slot", "statement", "quote", "polarity", "condition"],
+      },
+    },
+    vague_terms: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { term: { type: "string" }, slot: { type: "string", enum: SLOT_IDS } },
+        required: ["term", "slot"],
+      },
+    },
+  },
+  required: ["deliverable_named", "items", "vague_terms"],
+};
+
+const SLOT_GUIDE = SLOTS.map((s) => `- ${s.id}: ${s.label}. ${s.needs}.`).join("\n");
+
+export const SYSTEM_PROMPT = `You extract project requirements from a client's message to a web agency or freelancer.
+The message may be in English, Hindi written in Latin letters (Hinglish), or both.
+
+Return every requirement the client actually states, one per item, sorted into these slots:
+${SLOT_GUIDE}
+
+Rules:
+1. quote must be copied character for character from the client's text: the shortest span (usually 3 to 15 words) that states the requirement. Never paraphrase, translate or join separate parts in a quote.
+2. statement restates only what the quote says, in plain English, at most 12 words. Do not add numbers, dates, years, names or features that are not in the quote. Do not guess.
+3. One requirement per item. If one sentence states two things (for example a page list and a device need), make two items with two quotes.
+4. polarity "exclude" when the client rules something out ("no online payment", "payment nahi chahiye").
+5. condition "optional" for maybe, nice to have, later, if possible; "conditional" for if or unless; otherwise "none".
+6. Leave out greetings, small talk and anything said by the agency side. If speakers are labelled, use only lines from the client named in the instructions.
+7. vague_terms: words that sound like a requirement but give no concrete value (for example modern, simple, quickly, jaldi, flexible, user friendly), with the slot each one belongs to.
+8. A deadline like "20 January" without a year must stay without a year in the statement.
+9. If nothing concrete is said for a slot, return no item for it. Missing information is expected.`;
+
+/** Mask e-mail addresses and phone numbers in the copy sent to the model. */
+export function maskForModel(text: string): string {
+  return text
+    .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "[email]")
+    .replace(/(?<!\d)(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\d)/g, "[phone]");
+}
+
+export class ModelError extends Error {}
+
+/** One structured call, validated with Zod. One retry on invalid output or a failed call. */
+export async function extractWithModel(opts: {
+  apiKey: string;
+  model?: string;
+  text: string;
+  clientName: string | null;
+  timeoutMs?: number;
+}): Promise<{ output: ModelOutput; model: string; attempts: number }> {
+  const ai = new GoogleGenAI({ apiKey: opts.apiKey });
+  const model = opts.model || DEFAULT_MODEL;
+  const who = opts.clientName
+    ? `This is a chat. The client is "${opts.clientName}". Only extract from the client's lines.`
+    : "The whole text is from the client.";
+  const user = `${who}\n\nClient text:\n"""\n${maskForModel(opts.text)}\n"""`;
+
+  let lastError = "";
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const contents = attempt === 1 ? user : `${user}\n\nYour previous answer was invalid (${lastError}). Return valid JSON that follows the schema.`;
+      const call = ai.models.generateContent({
+        model,
+        contents,
+        config: {
+          systemInstruction: SYSTEM_PROMPT,
+          responseMimeType: "application/json",
+          responseJsonSchema: JSON_SCHEMA,
+          maxOutputTokens: 4096,
+        },
+      });
+      const res = await withTimeout(call, opts.timeoutMs ?? 25_000);
+      const raw = res.text ?? "";
+      const parsed = ModelOutput.safeParse(JSON.parse(raw));
+      if (parsed.success) return { output: parsed.data, model, attempts: attempt };
+      lastError = parsed.error.issues.slice(0, 3).map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
+    } catch (e) {
+      lastError = e instanceof Error ? e.message.slice(0, 200) : "unknown error";
+      if (/API key|PERMISSION_DENIED|UNAUTHENTICATED|not found|NOT_FOUND/i.test(lastError)) break;
+    }
+  }
+  throw new ModelError(lastError);
+}
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error(`timed out after ${ms / 1000}s`)), ms);
+    p.then(
+      (v) => {
+        clearTimeout(t);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(t);
+        reject(e);
+      },
+    );
+  });
+}

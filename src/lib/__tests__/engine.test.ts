@@ -1,0 +1,156 @@
+import { describe, expect, test } from "vitest";
+import { analyze } from "../analyze";
+import { computeReview } from "../status";
+import { composeBrief, briefToText } from "../brief";
+import { SAMPLES } from "../samples";
+import { findQuote } from "../quote";
+import { findAmounts, findCounts } from "../values";
+import { supportCheck } from "../verify";
+
+const NOW = new Date("2026-12-10T12:00:00+05:30");
+const S = Object.fromEntries(SAMPLES.map((s) => [s.id, s]));
+
+async function review(text: string) {
+  const a = await analyze(text, { now: NOW });
+  const r = computeReview(a.items, a.vague);
+  const by = Object.fromEntries(r.slots.map((s) => [s.id, s.status]));
+  return { a, r, by };
+}
+
+describe("quote matcher", () => {
+  test("matches across curly quotes, case and spacing", () => {
+    const t = "We’re  opening a SECOND outlet";
+    const m = findQuote(t, "we're opening a second outlet")!;
+    expect(m.text).toBe("We’re  opening a SECOND outlet");
+  });
+  test("rejects words that are not there", () => {
+    expect(findQuote("order cakes online", "order cakes and pastries online")).toBeNull();
+  });
+  test("respects word boundaries", () => {
+    expect(findQuote("order cakes online", "cake")).toBeNull();
+  });
+});
+
+describe("value normaliser", () => {
+  test("Indian amounts", () => {
+    expect(findAmounts("Budget ₹25,000/-")).toEqual([25000]);
+    expect(findAmounts("around 25k")).toEqual([25000]);
+    expect(findAmounts("1.5L max")).toEqual([150000]);
+    expect(findAmounts("1.5 lakh")).toEqual([150000]);
+    expect(findAmounts("₹35,000–45,000")).toEqual([35000, 45000]);
+    expect(findAmounts("40-50k")).toEqual([40000, 50000]);
+    expect(findAmounts("we need 5 pages")).toEqual([]);
+  });
+  test("page counts", () => {
+    expect(findCounts("blog with 5 pages")).toEqual([5]);
+    expect(findCounts("one-page site")).toEqual([1]);
+    expect(findCounts("teen pages")).toEqual([3]);
+  });
+});
+
+describe("support check", () => {
+  test("blocks added numbers", () => {
+    expect(supportCheck("Budget: ₹50,000", "Budget is flexible", "budget").ok).toBe(false);
+    expect(supportCheck("Live by 20 January 2027", "launch on 20 January", "deadline").ok).toBe(false);
+  });
+  test("accepts faithful restatements", () => {
+    expect(supportCheck("Online cake ordering", "customers should be able to order cakes online", "features").ok).toBe(true);
+    expect(supportCheck("No online payment", "Online payment nahi chahiye", "features").ok).toBe(true);
+  });
+  test("blocks added features", () => {
+    expect(supportCheck("Online ordering with home delivery", "order cakes online", "features").ok).toBe(false);
+  });
+});
+
+describe("rule-only reviews of the demo requests", () => {
+  test("bakery: 2 Confirmed, 5 Unclear, 5 Missing, Blocked", async () => {
+    const { r, by } = await review(S.bakery.text);
+    expect(by).toMatchObject({ goal: "confirmed", devices: "confirmed", pages: "unclear", features: "unclear", budget: "unclear", deadline: "unclear", design: "unclear", content: "missing", done: "missing", hosting: "missing", languages: "missing", revisions: "missing" });
+    expect(r.coverage).toEqual({ confirmed: 2, applicable: 12, percent: 17 });
+    expect(r.readiness.ready).toBe(false);
+    expect(r.readiness.openP1).toHaveLength(4);
+    expect(r.questions.length).toBeLessThanOrEqual(7);
+    expect(r.questions.map((q) => q.text).join(" ")).toContain("20 January 2027");
+  });
+
+  test("bakery plus reply: 58%, Ready for human review", async () => {
+    const { r, by } = await review(S.bakery.text + "\n\n" + S.bakery.reply);
+    expect(by.design).toBe("unclear");
+    expect(r.coverage.percent).toBe(58);
+    expect(r.readiness.ready).toBe(true);
+  });
+
+  test("one-line request: nothing confirmed", async () => {
+    const { r, by } = await review(S.vague.text);
+    expect(r.coverage.confirmed).toBe(0);
+    expect(by.deadline).toBe("unclear");
+    expect(by.design).toBe("unclear");
+    expect(by.goal).toBe("missing");
+  });
+
+  test("hinglish: page conflict, exclusion kept", async () => {
+    const { a, r, by } = await review(S.hinglish.text);
+    expect(by.pages).toBe("unclear");
+    expect(r.slots.find((s) => s.id === "pages")!.tags).toContain("conflict");
+    expect(a.items.some((i) => i.polarity === "exclude" && i.slot === "features")).toBe(true);
+    expect(r.questions[0].slot).toBe("pages");
+  });
+
+  test("chat: only the client's lines count", async () => {
+    const { a, by } = await review(S.chat.text);
+    expect(a.clientSpeaker).toBe("Priya");
+    expect(a.items.every((i) => !/60k|online payments and a blog/.test(i.quote))).toBe(true);
+    expect(by.budget).toBe("confirmed");
+    expect(by.languages).toBe("confirmed");
+  });
+});
+
+describe("model path (mocked)", () => {
+  test("rejects invented quotes, flags unsupported statements, keeps the rest", async () => {
+    const text = S.bakery.text;
+    const a = await analyze(text, {
+      now: NOW,
+      modelCall: async () => ({
+        model: "mock",
+        output: {
+          deliverable_named: true,
+          items: [
+            { slot: "features", statement: "Customers can order cakes online", quote: "customers should be able to order cakes online", polarity: "include", condition: "none" },
+            { slot: "features", statement: "Home delivery across Dehradun", quote: "home delivery across Dehradun", polarity: "include", condition: "none" },
+            { slot: "deadline", statement: "Live by 20 January 2027", quote: "live before the launch on 20 January", polarity: "include", condition: "none" },
+            { slot: "devices", statement: "Mobile friendly", quote: "mobile friendly", polarity: "include", condition: "none" },
+          ],
+          vague_terms: [],
+        },
+      }),
+    });
+    expect(a.mode).toBe("model");
+    expect(a.rejected).toHaveLength(1);
+    expect(a.rejected[0].reason).toMatch(/not found/i);
+    const dl = a.items.find((i) => i.slot === "deadline" && i.source === "model")!;
+    expect(dl.checks.length).toBe(1);
+    // Recall guard adds rule items for slots the model skipped
+    expect(a.items.some((i) => i.slot === "budget" && i.source === "rules")).toBe(true);
+    const r = computeReview(a.items, a.vague);
+    expect(r.slots.find((s) => s.id === "deadline")!.status).toBe("unclear");
+  });
+
+  test("falls back to rules when the model fails", async () => {
+    const a = await analyze(S.bakery.text, { now: NOW, modelCall: async () => { throw new Error("boom"); } });
+    expect(a.mode).toBe("rules");
+    expect(a.notices.join(" ")).toMatch(/rule check/);
+    expect(a.items.length).toBeGreaterThan(3);
+  });
+});
+
+describe("brief", () => {
+  test("built from Confirmed items only", async () => {
+    const { a, r } = await review(S.bakery.text);
+    const b = composeBrief(a.items, a.vague, r);
+    const txt = briefToText(b);
+    expect(txt).toContain("Works well on mobile phones");
+    expect(txt).not.toContain("Budget is flexible");
+    expect(txt).toContain("QUESTIONS FOR THE CLIENT");
+    expect(b.toConfirm.length).toBe(10);
+  });
+});

@@ -1,0 +1,149 @@
+import * as chrono from "chrono-node";
+import type { DateValue, Values } from "./types";
+
+const NUM_WORDS: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  twelve: 12, fifteen: 15, twenty: 20, single: 1,
+  ek: 1, do: 2, teen: 3, char: 4, chaar: 4, paanch: 5, panch: 5, chhe: 6, saat: 7, aath: 8, nau: 9, das: 10,
+};
+const NUM = `(\\d+(?:\\.\\d+)?|${Object.keys(NUM_WORDS).join("|")})`;
+
+function toNumber(s: string): number {
+  const k = s.toLowerCase();
+  if (k in NUM_WORDS) return NUM_WORDS[k];
+  return Number(k.replace(/,/g, ""));
+}
+
+const MULT: Record<string, number> = {
+  k: 1_000, thousand: 1_000, hazaar: 1_000, hazar: 1_000,
+  l: 100_000, lakh: 100_000, lakhs: 100_000, lac: 100_000, lacs: 100_000,
+  cr: 10_000_000, crore: 10_000_000,
+};
+const MULT_RE = "(k|thousand|hazaar|hazar|lakhs?|lacs?|l|cr|crore)";
+
+/**
+ * Money amounts in Indian formats: "₹25,000/-", "Rs 40k", "1.5L", "1.5 lakh",
+ * "40-50k", "₹40,000 to ₹50,000", "50000 rupees". Plain numbers without a
+ * currency sign or multiplier are not treated as money.
+ */
+export function findAmounts(text: string): number[] {
+  const out: number[] = [];
+  const t = text.toLowerCase();
+  const range = new RegExp(
+    `(?:₹|rs\\.?|inr)?\\s*([\\d,]+(?:\\.\\d+)?)\\s*${MULT_RE}?\\s*(?:-|–|—|to|se)\\s*(?:₹|rs\\.?|inr)?\\s*([\\d,]+(?:\\.\\d+)?)\\s*${MULT_RE}?(?![\\p{L}])`,
+    "giu",
+  );
+  const consumed: [number, number][] = [];
+  let m: RegExpExecArray | null;
+  while ((m = range.exec(t))) {
+    const hasCurrency = /₹|rs|inr/.test(m[0]);
+    const mult2 = m[4] ? MULT[m[4]] : undefined;
+    const mult1 = m[2] ? MULT[m[2]] : mult2;
+    if (!hasCurrency && !mult1 && !mult2 && !/rupee|budget/.test(t)) continue;
+    if (!hasCurrency && !mult1 && !mult2) continue;
+    const a = toNumber(m[1]) * (mult1 ?? 1);
+    const b = toNumber(m[3]) * (mult2 ?? 1);
+    if (a > 0 && b > 0) {
+      out.push(a, b);
+      consumed.push([m.index, m.index + m[0].length]);
+    }
+  }
+  const single = new RegExp(
+    `(?:(₹|rs\\.?|inr)\\s*([\\d,]+(?:\\.\\d+)?)\\s*${MULT_RE}?(?![\\p{L}])|([\\d,]+(?:\\.\\d+)?)\\s*(${MULT_RE.slice(1, -1)}|rupees?|rs\\.?|inr)(?![\\p{L}]))`,
+    "giu",
+  );
+  while ((m = single.exec(t))) {
+    const at = m.index;
+    if (consumed.some(([s, e]) => at >= s && at < e)) continue;
+    let v: number;
+    if (m[2] !== undefined) {
+      v = toNumber(m[2]) * (m[3] ? MULT[m[3]] : 1);
+    } else {
+      const unit = m[5];
+      v = toNumber(m[4]) * (MULT[unit] ?? 1);
+    }
+    if (v > 0 && Number.isFinite(v)) out.push(v);
+  }
+  return out;
+}
+
+/** Page or screen counts: "5 pages", "one-page site", "single page", "landing page". */
+export function findCounts(text: string): number[] {
+  const out: number[] = [];
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])${NUM}\\s*-?\\s*(?:pages?|screens?|sections?|panno|pej)(?![\\p{L}])`, "giu");
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) out.push(toNumber(m[1]));
+  if (/(?<![\p{L}])(?:landing page|single[- ]page|one[- ]pager)(?![\p{L}])/iu.test(text) && !out.includes(1)) out.push(1);
+  return out;
+}
+
+export function findDurations(text: string): string[] {
+  const re = new RegExp(
+    `(?<![\\p{L}\\p{N}])(?:within|in|under|next)?\\s*${NUM}\\s*(?:days?|weeks?|months?|din|hafte|hafton|mahine|mahino)(?![\\p{L}])`,
+    "giu",
+  );
+  return [...text.matchAll(re)].map((m) => m[0].trim());
+}
+
+export function findDates(text: string, ref: Date = new Date()): DateValue[] {
+  const results = chrono.parse(text, ref, { forwardDate: true });
+  return results
+    .filter((r) => r.start.isCertain("day") || r.start.isCertain("month"))
+    .filter((r) => !/^(?:today|now|tonight)$/i.test(r.text.trim()))
+    // "in 3 weeks" is a duration, kept as said, not turned into a calendar date
+    .filter((r) => findDurations(r.text).length === 0)
+    .map((r) => {
+      const d = r.start.date();
+      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      return { text: r.text, hasYear: r.start.isCertain("year"), iso };
+    });
+}
+
+const PAGE_NAMES = [
+  "home", "homepage", "about", "about us", "menu", "gallery", "photos", "contact", "contact us",
+  "services", "blog", "shop", "store", "products", "product", "pricing", "faq", "faqs", "testimonials",
+  "reviews", "portfolio", "careers", "team", "booking", "locations", "outlets",
+];
+
+export function findPageNames(text: string): string[] {
+  const t = text.toLowerCase();
+  const found: string[] = [];
+  for (const n of PAGE_NAMES) {
+    const re = new RegExp(`(?<![\\p{L}])${n}(?![\\p{L}])`, "iu");
+    if (re.test(t) && !found.some((f) => f.includes(n) || n.includes(f))) found.push(n);
+  }
+  return found;
+}
+
+const REFERENCE_RE =
+  /(?:https?:\/\/|www\.)\S+|(?<![\p{L}])[\p{L}\d-]+\.(?:com|in|io|co|org|net|app)(?![\p{L}])|(?<![\p{L}])(?:like|similar to|inspired by|in the style of|jaisa|jaisi|jaise)\s+(?:[A-Z][\p{L}\d.]*|the\s+[A-Z])|(?<![\p{L}])(?:colou?rs?|palette|font|typography|pastel|brand guide(?:lines)?|style guide|figma|mockups?|wireframes?)(?![\p{L}])/u;
+
+const PAYMENT_RE =
+  /(?<![\p{L}])(?:upi|gpay|google pay|phonepe|paytm|razorpay|stripe|card|cards|cash|cod|payment|payments|pay|net ?banking)(?![\p{L}])/iu;
+const FULFIL_RE =
+  /(?<![\p{L}])(?:home delivery|deliver|delivers|delivered|delivery|pick ?up|pickup|takeaway|take away|collect|dispatch|shipping|ship|courier|dine[- ]in)(?![\p{L}])/iu;
+const COMMERCE_RE =
+  /(?<![\p{L}])(?:order|orders|ordering|buy|purchase|shop|cart|checkout|e-?commerce|sell|selling)(?![\p{L}])/iu;
+const BOOKING_RE = /(?<![\p{L}])(?:book|booking|bookings|appointments?|reserve|reservation|reservations|schedule a)(?![\p{L}])/iu;
+
+export function extractValues(quote: string, ref?: Date): Values {
+  return {
+    amounts: findAmounts(quote),
+    counts: findCounts(quote),
+    dates: findDates(quote, ref),
+    durations: findDurations(quote),
+    pageNames: findPageNames(quote),
+    reference: REFERENCE_RE.test(quote),
+    payment: PAYMENT_RE.test(quote),
+    fulfilment: FULFIL_RE.test(quote),
+    commerce: COMMERCE_RE.test(quote),
+    booking: BOOKING_RE.test(quote),
+  };
+}
+
+/** Numbers that appear in a piece of text, normalised (for support checks). */
+export function numbersIn(text: string): number[] {
+  const set = new Set<number>([...findAmounts(text), ...findCounts(text)]);
+  for (const m of text.matchAll(/\d+(?:[.,]\d+)*/g)) set.add(Number(m[0].replace(/,/g, "")));
+  return [...set];
+}

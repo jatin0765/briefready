@@ -1,0 +1,240 @@
+import { CONDITIONAL_RE, EXCLUDE_RE, OPTIONAL_RE } from "./lexicon";
+import type { Condition, Item, Polarity, SlotId } from "./types";
+import { extractValues } from "./values";
+import { formatINR, formatDate } from "./format";
+
+export interface Clause {
+  start: number;
+  end: number;
+  text: string;
+}
+
+/**
+ * Split text into short clauses with exact offsets. Sentences split on . ! ?
+ * and line breaks; clauses split further on ; , "but" and "plus".
+ */
+export function splitClauses(text: string, ranges: [number, number][]): Clause[] {
+  const out: Clause[] = [];
+  for (const [rs, re] of ranges) {
+    const part = text.slice(rs, re);
+    // Sentence and clause boundaries. Keep decimals ("1.5L") and times intact.
+    const boundary = /[.!?]+(?=\s|$|["'”’)])|\n+|;|,\s+(?=(?:and|but|also|plus|or|aur|par|lekin)\b)|\s+(?=(?:but|plus|lekin|par)\s)/giu;
+    let last = 0;
+    const pieces: [number, number][] = [];
+    for (const m of part.matchAll(boundary)) {
+      pieces.push([last, m.index!]);
+      last = m.index! + m[0].length;
+    }
+    pieces.push([last, part.length]);
+    for (const [a, b] of pieces) {
+      let s = a;
+      let e = b;
+      while (s < e && /[\s,"'“”(]/.test(part[s])) s++;
+      while (e > s && /[\s,"'“”)]/.test(part[e - 1])) e--;
+      // Drop a leading conjunction so quotes start on a content word.
+      const lead = /^(?:(?:and|but|also|plus|or|aur|par|lekin)\s+|(?:hi|hello|hey|hii+|namaste)\b[^,.!\n]{0,20}[,!]\s*)/i.exec(part.slice(s, e));
+      if (lead) s += lead[0].length;
+      if (e - s < 3) continue;
+      out.push({ start: rs + s, end: rs + e, text: part.slice(s, e) });
+    }
+  }
+  return out;
+}
+
+const W = (src: string) => new RegExp(`(?<![\\p{L}])(?:${src})(?![\\p{L}])`, "iu");
+
+const DELIVERABLE = W("website|web ?site|websites|site|landing page|web ?page|webpage|online store|e-?commerce|portfolio|web app|portal|blog|page");
+const APP_ONLY = W("mobile app|android app|ios app|iphone app|play ?store|app store");
+const BUSINESS = W(
+  "bakery|cafe|café|restaurant|shop|store|outlet|business|brand|startup|company|clinic|salon|gym|school|coaching|hotel|boutique|agency|firm|studio|ngo|event|wedding|portfolio|products?|services?|dukaan|dukan|branch|launch(?:ing)?|opening",
+);
+const PURPOSE = W("to sell|to show|to showcase|to promote|to get|to attract|to take|to collect|for our|for my|for the|so that|taaki|ke liye");
+
+const PAGE_HINT = W("pages?|sections?|screens?|show|display|include|list|showcase|dikhana|dikhe|landing page|one[- ]pager|single[- ]page|gallery|menu|home ?page|about|contact|blog");
+const FEATURE_HINT = W(
+  "customers?|users?|visitors?|people|log ?in|login|sign ?up|form|forms|search|filter|booking|book|order|orders|ordering|payment|payments|pay|checkout|cart|whatsapp|chat|chatbot|newsletter|admin|dashboard|track|tracking|notifications?|reviews?|upload|download|map|maps|delivery|pickup|pick up|upi|cod",
+);
+const BUDGET_HINT = W("budget|cost|costs|price|pricing|quote|charges|rate|kitna|paisa|paise|rupees?|lakhs?|lacs?") ;
+const DEADLINE_HINT = W("deadline|launch|live|go live|ready|deliver|delivered|by|before|within|till|until|tak|jaldi|asap|urgent|due");
+const CONTENT_HINT = W(
+  "content|copy|copywriting|text|photos?|images?|pictures?|videos?|write|written|writing|material|details",
+);
+const CONTENT_OWNER = W("we will|we'll|we can|i will|i'll|we have|we already have|ready|provide|send|share|give|hum denge|de denge|bhej denge|you write|you will write|please write|we need you to write");
+const DESIGN_HINT = W("logo|brand|branding|colou?rs?|theme|design|style|look|feel|reference|similar to|inspired by|like|fonts?|palette|figma|mockup");
+const DONE_HINT = W("accept|acceptance|sign[- ]?off|approval|approve|considered done|finished when|complete when|test|testing|checklist|handover|training");
+const HOSTING_HINT = W("domain|hosting|host|server|godaddy|hostinger|bigrock|aws|vercel|netlify|cpanel|\\.com|\\.in");
+const DEVICES_HINT = W("mobile|mobiles|responsive|phone|phones|tablet|tablets|desktop|laptop|all devices|ios|android|browser|browsers|chrome|safari");
+const LANG_HINT = W("english|hindi|marathi|tamil|telugu|bengali|bangla|gujarati|kannada|malayalam|punjabi|urdu|odia|bilingual|multilingual|multi-lingual|languages?");
+const REVISION_HINT = W("revisions?|rounds? of (?:changes|edits|feedback)|changes? (?:included|allowed)|iterations?|corrections?");
+
+export function detectProject(text: string): { deliverable: boolean; appOnly: boolean } {
+  const deliverable = DELIVERABLE.test(text);
+  return { deliverable, appOnly: !deliverable && APP_ONLY.test(text) };
+}
+
+function polarityOf(text: string): Polarity {
+  return EXCLUDE_RE.test(text) ? "exclude" : "include";
+}
+
+function conditionOf(text: string): Condition {
+  if (OPTIONAL_RE.test(text)) return "optional";
+  if (CONDITIONAL_RE.test(text)) return "conditional";
+  return "none";
+}
+
+/** Light clean-up so a clause reads as a requirement. */
+export function cleanClause(s: string): string {
+  let t = s
+    .replace(/^(?:hi|hello|hey|dear|namaste|hii+)\b[^,.!]*[,!.]?\s*/i, "")
+    .replace(/^(?:so|also|and|ok|okay|basically)\s+/i, "")
+    .trim();
+  t = t.replace(/\b(customers|users|visitors|people) should be able to\b/i, "$1 can");
+  t = t.replace(/^it should\s+/i, "");
+  t = t.replace(/[.!?,;]+$/, "");
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+const LANGS = ["English", "Hindi", "Marathi", "Tamil", "Telugu", "Bengali", "Gujarati", "Kannada", "Malayalam", "Punjabi", "Urdu", "Odia"];
+
+/** Build a readable statement for a rule-found item. */
+function statementFor(slot: SlotId, c: Clause, polarity: Polarity): string {
+  const v = extractValues(c.text);
+  const t = c.text;
+  switch (slot) {
+    case "budget":
+      if (v.amounts.length >= 2) return `Budget: ${formatINR(Math.min(...v.amounts))}–${formatINR(Math.max(...v.amounts))}`;
+      if (v.amounts.length === 1) return `Budget: about ${formatINR(v.amounts[0])}`;
+      return cleanClause(t);
+    case "deadline":
+      if (v.durations.length && !v.dates.length) return `Needed ${v.durations[0].replace(/^(?:we need it|need it)\s+/i, "")}`;
+      if (v.dates.length) {
+        const d = v.dates[0];
+        return d.hasYear ? `Live by ${formatDate(d.iso)}` : `Live by ${d.text.replace(/^(?:on|by|before)\s+/i, "")} (year not stated)`;
+      }
+      if (v.durations.length) return `Delivery ${v.durations[0]}`;
+      return cleanClause(t);
+    case "devices":
+      if (/responsive|all devices/i.test(t)) return "Works on phones, tablets and computers";
+      if (/mobile|phone/i.test(t)) return "Works well on mobile phones";
+      return cleanClause(t);
+    case "languages": {
+      const langs = LANGS.filter((l) => new RegExp(`\\b${l}\\b`, "i").test(t));
+      return langs.length ? `Languages: ${langs.join(", ")}` : cleanClause(t);
+    }
+    case "pages": {
+      if (v.counts.length && /blog/i.test(t)) return `Blog with ${v.counts[0]} pages`;
+      if (v.counts.includes(1) && /one|single|landing|1/i.test(t) && v.counts.length === 1) return "One-page site";
+      const names = v.pageNames.map((n) => n.charAt(0).toUpperCase() + n.slice(1));
+      if (v.counts.length && names.length) return `${v.counts[0]} pages: ${names.join(", ")}`;
+      if (v.counts.length) return `${v.counts[0]} pages`;
+      if (names.length) {
+        const list = v.pageNames.length > 1 ? `${v.pageNames.slice(0, -1).join(", ")} and ${v.pageNames[v.pageNames.length - 1]}` : v.pageNames[0];
+        if (/maybe|later|optional|if possible|baad me/i.test(t)) return list.charAt(0).toUpperCase() + list.slice(1);
+        return `Shows the ${list}`;
+      }
+      return cleanClause(t);
+    }
+    case "features": {
+      if (polarity === "exclude" && v.payment) return "No online payment";
+      const who = /(?:so(?: that)?|where|to let|to allow|taaki)\s+(people|customers|users|visitors|clients|students|patients|guests)\s+(?:can|could|will be able to|are able to)\s+([^,.;]+)/i.exec(t);
+      if (who) return `${who[1].charAt(0).toUpperCase() + who[1].slice(1).toLowerCase()} can ${who[2].trim()}`;
+      if (v.payment && !v.commerce) {
+        const pickup = /pick ?up|collect|takeaway|take away/i.test(t) ? "; orders picked up from the store" : /deliver/i.test(t) ? "; orders delivered to customers" : "";
+        const methods = ["UPI", "card", "cash on delivery", "cash", "Razorpay", "Paytm", "Google Pay", "PhonePe"].filter((m) =>
+          new RegExp(`\\b${m}\\b`, "i").test(t),
+        );
+        if (methods.length) return `Payment by ${methods.join(" and ")}${pickup}`;
+      }
+      if (v.fulfilment && !v.commerce) {
+        if (/pick ?up|collect|takeaway|take away/i.test(t)) return "Orders are picked up from the store";
+        if (/deliver/i.test(t)) return "Orders are delivered to customers";
+      }
+      return cleanClause(t);
+    }
+    case "design":
+      if (/logo/i.test(t) && /have|ready|existing|already|hai/i.test(t)) return "Client already has a logo";
+      return cleanClause(t);
+    case "goal": {
+      // "We're opening a second outlet ... and need a modern website quickly" → keep the purpose part.
+      const cut = t.replace(/\s*,?\s*(?:and\s+)?(?:so\s+)?(?:we|i)?\s*(?:need|want|are looking for|looking for|require)\s+(?:a|an|the)?\s*[\p{L}\s-]{0,30}?(?:website|web ?site|site)\b.*$/iu, "");
+      const words = cut.trim().split(/\s+/).length;
+      return cleanClause(words >= 4 && cut.length < t.length ? cut : t);
+    }
+    default:
+      return cleanClause(t);
+  }
+}
+
+interface SlotRule {
+  slot: SlotId;
+  test: (c: Clause) => boolean;
+}
+
+const RULES: SlotRule[] = [
+  { slot: "goal", test: (c) => DELIVERABLE.test(c.text) && (BUSINESS.test(c.text) || PURPOSE.test(c.text)) },
+  {
+    slot: "pages",
+    test: (c) => {
+      const v = extractValues(c.text);
+      if (v.counts.length) return true;
+      if (CONTENT_OWNER.test(c.text) && CONTENT_HINT.test(c.text)) return false;
+      return PAGE_HINT.test(c.text) && v.pageNames.length > 0 && !/order|book|pay/i.test(c.text);
+    },
+  },
+  {
+    slot: "features",
+    test: (c) => {
+      if (!FEATURE_HINT.test(c.text)) return false;
+      if (/^(?:[\p{L}]+\s){0,2}(?:show|display)\b/iu.test(c.text) && !/order|book|pay/i.test(c.text)) return false;
+      return true;
+    },
+  },
+  { slot: "budget", test: (c) => BUDGET_HINT.test(c.text) || extractValues(c.text).amounts.length > 0 },
+  {
+    slot: "deadline",
+    test: (c) => {
+      const v = extractValues(c.text);
+      if (v.durations.length) return true;
+      if (v.dates.length) return DEADLINE_HINT.test(c.text) || /\d{4}/.test(c.text);
+      return /deadline|go live|live by|launch date/i.test(c.text);
+    },
+  },
+  { slot: "content", test: (c) => CONTENT_HINT.test(c.text) && CONTENT_OWNER.test(c.text) && !/logo/i.test(c.text) },
+  { slot: "design", test: (c) => DESIGN_HINT.test(c.text) && (/logo|brand|colou?r|theme|font|palette|figma|mockup/i.test(c.text) || extractValues(c.text).reference) },
+  { slot: "done", test: (c) => DONE_HINT.test(c.text) },
+  { slot: "hosting", test: (c) => HOSTING_HINT.test(c.text) },
+  { slot: "devices", test: (c) => DEVICES_HINT.test(c.text) && !APP_ONLY.test(c.text) },
+  { slot: "languages", test: (c) => LANG_HINT.test(c.text) },
+  { slot: "revisions", test: (c) => REVISION_HINT.test(c.text) },
+];
+
+/**
+ * Rule-based extraction. Every item's quote is an exact clause of the client's
+ * text, so it is verifiable by construction. Used as the full extractor in
+ * rule-only mode, and as the recall guard next to the model.
+ */
+export function ruleItems(text: string, ranges: [number, number][]): Item[] {
+  const items: Item[] = [];
+  for (const c of splitClauses(text, ranges)) {
+    for (const r of RULES) {
+      if (!r.test(c)) continue;
+      const polarity = polarityOf(c.text);
+      const condition = conditionOf(c.text);
+      const base = statementFor(r.slot, c, polarity);
+      items.push({
+        id: `r${c.start}-${r.slot}`,
+        slot: r.slot,
+        statement: condition === "optional" && !/maybe|later|optional/i.test(base) ? `${base} (maybe later)` : base,
+        quote: c.text,
+        start: c.start,
+        end: c.end,
+        polarity,
+        condition,
+        source: "rules",
+        values: extractValues(c.text),
+        checks: [],
+      });
+    }
+  }
+  return items;
+}

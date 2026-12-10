@@ -1,0 +1,136 @@
+import { SLOTS } from "./slots";
+import { itemState } from "./status";
+import type { Item, Review, SlotId, VagueHit } from "./types";
+
+export interface BriefLine {
+  id: string;
+  text: string;
+  slot: SlotId;
+  quote?: string;
+  edited?: boolean;
+  userConfirmed?: boolean;
+}
+
+export interface Brief {
+  title: string;
+  summary: string | null;
+  confirmed: { slot: SlotId; label: string; lines: BriefLine[] }[];
+  excluded: BriefLine[];
+  optional: BriefLine[];
+  toConfirm: { slot: SlotId; label: string; reason: string }[];
+  checklist: { text: string; confirmed: boolean }[];
+  questions: string[];
+  status: string;
+}
+
+/** Built by templates from Confirmed items only. Nothing the client did not say is added. */
+export function composeBrief(items: Item[], vague: VagueHit[], review: Review): Brief {
+  const conf = (i: Item) => itemState(i, vague).status === "confirmed";
+  const line = (i: Item): BriefLine => ({
+    id: i.id,
+    text: i.statement,
+    slot: i.slot,
+    quote: i.quote,
+    edited: i.edited,
+    userConfirmed: i.userConfirmed,
+  });
+
+  const goalItem = items.find((i) => i.slot === "goal" && i.polarity === "include" && conf(i));
+  const confirmed = SLOTS.filter((s) => s.id !== "goal")
+    .map((s) => ({
+      slot: s.id,
+      label: s.label,
+      lines: items.filter((i) => i.slot === s.id && i.polarity === "include" && conf(i)).map(line),
+    }))
+    .filter((g) => g.lines.length > 0);
+
+  const excluded = items.filter((i) => i.polarity === "exclude" && conf(i)).map(line);
+  const optional = items.filter((i) => i.condition !== "none" && i.polarity === "include").map(line);
+
+  const toConfirm = review.slots
+    .filter((s) => s.status === "unclear" || s.status === "missing")
+    .map((s) => ({ slot: s.id, label: s.label, reason: s.status === "missing" ? "Not mentioned" : s.reasons[0] ?? "Needs confirmation" }));
+
+  const checklist: Brief["checklist"] = [];
+  for (const s of review.slots) {
+    if (s.status === "na") continue;
+    const ok = s.status === "confirmed";
+    const its = s.items.filter((i) => i.polarity === "include" && conf(i));
+    if (s.id === "pages") {
+      const names = [...new Set(its.flatMap((i) => i.values.pageNames))];
+      if (names.length) names.forEach((n) => checklist.push({ text: `${n.charAt(0).toUpperCase() + n.slice(1)} page`, confirmed: ok }));
+      else checklist.push({ text: its[0]?.statement ?? "Pages (to be confirmed)", confirmed: ok });
+      continue;
+    }
+    if (s.id === "features") {
+      if (its.length) its.forEach((i) => checklist.push({ text: i.statement, confirmed: ok }));
+      else checklist.push({ text: "Core features (to be confirmed)", confirmed: false });
+      continue;
+    }
+    const DELIVERABLE: Partial<Record<SlotId, string>> = {
+      devices: "Responsive layout tested on phones and computers",
+      content: "Content (text and photos) collected from the client",
+      design: "Design direction approved by the client",
+      hosting: "Domain and hosting set up",
+      languages: "Content in the agreed languages",
+      done: "Client sign-off against the acceptance list",
+    };
+    const d = DELIVERABLE[s.id];
+    if (d) checklist.push({ text: ok ? d : `${d} (to be confirmed)`, confirmed: ok });
+  }
+
+  const p1 = review.readiness.openP1.length;
+  const status = `Coverage ${review.coverage.percent}% (${review.coverage.confirmed} of ${review.coverage.applicable} decisions confirmed). Quote readiness: ${
+    review.readiness.ready ? "Ready for human review" : `Blocked, ${p1} must-have decision${p1 === 1 ? "" : "s"} open${review.readiness.conflicts ? ` and ${review.readiness.conflicts} conflict${review.readiness.conflicts === 1 ? "" : "s"}` : ""}`
+  }.`;
+
+  return {
+    title: "Project brief: website",
+    summary: goalItem?.statement ?? null,
+    confirmed,
+    excluded,
+    optional,
+    toConfirm,
+    checklist,
+    questions: review.questions.map((q) => q.text),
+    status,
+  };
+}
+
+/** Plain text for copying into email, WhatsApp or a doc. */
+export function briefToText(b: Brief, questions: string[] = b.questions): string {
+  const out: string[] = [];
+  out.push(b.title.toUpperCase(), "");
+  out.push(`Goal: ${b.summary ?? "To be confirmed"}`, "");
+  if (b.confirmed.length) {
+    out.push("CONFIRMED REQUIREMENTS");
+    for (const g of b.confirmed) for (const l of g.lines) out.push(`- ${g.label}: ${l.text}`);
+    out.push("");
+  }
+  if (b.excluded.length) {
+    out.push("EXPLICITLY EXCLUDED");
+    for (const l of b.excluded) out.push(`- ${l.text}`);
+    out.push("");
+  }
+  if (b.optional.length) {
+    out.push("OPTIONAL OR CONDITIONAL");
+    for (const l of b.optional) out.push(`- ${l.text}`);
+    out.push("");
+  }
+  if (b.toConfirm.length) {
+    out.push("TO BE CONFIRMED");
+    for (const t of b.toConfirm) out.push(`- ${t.label}: ${t.reason}`);
+    out.push("");
+  }
+  out.push("DELIVERABLES CHECKLIST");
+  for (const c of b.checklist) out.push(`[${c.confirmed ? "x" : " "}] ${c.text}`);
+  out.push("");
+  if (questions.length) {
+    out.push("QUESTIONS FOR THE CLIENT");
+    questions.forEach((q, i) => out.push(`${i + 1}. ${q}`));
+    out.push("");
+  }
+  out.push(b.status);
+  out.push("Prepared with BriefReady. Every confirmed line is backed by the client's own words.");
+  return out.join("\n");
+}
