@@ -331,6 +331,7 @@ export interface PaneProps {
   onClearNa: (slot: SlotId) => void;
   onRemove: (id: string) => void;
   onAdd: (slot?: SlotId) => void;
+  onShortcuts: () => void;
 }
 
 export function RequirementsPane(props: PaneProps) {
@@ -347,7 +348,9 @@ export function RequirementsPane(props: PaneProps) {
       <header className="flex items-center justify-between border-b border-rule-2 px-6 py-3.5">
         <h2 className="text-[14px] font-semibold text-ink">{t("requirements")}</h2>
         <div className="flex items-center gap-3">
-          <span className="hidden text-[12px] text-ink-3 xl:block">{t("keys")}</span>
+          <button onClick={props.onShortcuts} className="hidden rounded-[6px] px-1.5 py-1 text-[12px] text-ink-3 hover:bg-slate hover:text-ink xl:block" title={t("shortcuts")}>
+            {t("keys")}
+          </button>
           <button
             onClick={() => props.onAdd()}
             data-tour="add"

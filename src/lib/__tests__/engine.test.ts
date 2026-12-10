@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { analyze } from "../analyze";
 import { computeReview } from "../status";
-import { composeBrief, briefToText } from "../brief";
+import { composeBrief, briefToMarkdown, briefToText } from "../brief";
 import { SAMPLES } from "../samples";
 import { findQuote } from "../quote";
 import { findAmounts, findCounts } from "../values";
@@ -171,6 +171,16 @@ describe("brief", () => {
     const deadline = b.unclear.find((u) => u.slot === "deadline");
     if (deadline?.reason.includes("quickly")) expect(deadline.quote).toMatch(/quickly/i);
   });
+});
+
+test("markdown export has every section, ticks only confirmed deliverables, quotes the request", async () => {
+  const { a, r } = await review(S.bakery.text);
+  const md = briefToMarkdown(composeBrief(a.items, a.vague, r, S.bakery.text), undefined, new Date("2026-12-10"));
+  for (const h of ["## Confirmed requirements", "## Unclear wording", "## Decisions still missing", "## Deliverables checklist", "## Questions for the client", "## Original request, as written"]) expect(md).toContain(h);
+  expect(md).toContain("- [x] Responsive layout tested on phones and computers");
+  expect(md).toContain("- [ ] Menu page");
+  expect(md).toContain("> Hi, we’re opening a second outlet");
+  expect(md).not.toMatch(/^## Confirmed requirements[\s\S]*Budget is flexible[\s\S]*## Unclear/m);
 });
 
 describe("support check on realistic model statements", () => {

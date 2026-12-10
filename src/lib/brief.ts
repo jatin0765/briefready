@@ -181,3 +181,55 @@ export function briefToText(b: Brief, questions: string[] = b.questions): string
   out.push("Prepared with BriefReady. Every confirmed line is backed by the client's own words.");
   return out.join("\n");
 }
+
+/** Markdown for saving as a file or pasting into Notion, GitHub or a doc. */
+export function briefToMarkdown(b: Brief, questions: string[] = b.questions, date = new Date()): string {
+  const esc = (s: string) => s.replace(/([\\`*_[\]<>|])/g, "\\$1");
+  const out: string[] = [];
+  out.push(`# ${esc(b.summary ?? "Project brief: website")}`, "");
+  out.push(`_Project brief · ${date.toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })} · prepared with BriefReady_`, "");
+  out.push(`> ${b.status}`, "");
+  if (b.confirmed.length) {
+    out.push("## Confirmed requirements", "");
+    for (const g of b.confirmed) {
+      out.push(`### ${g.label}`, "");
+      for (const l of g.lines) out.push(`- ${esc(l.text)}${l.quote ? `  \n  _Client: “${esc(l.quote)}”_` : ""}`);
+      out.push("");
+    }
+  }
+  if (b.excluded.length) {
+    out.push("## Explicitly excluded", "");
+    for (const l of b.excluded) out.push(`- ${esc(l.text)}`);
+    out.push("");
+  }
+  if (b.optional.length) {
+    out.push("## Optional or later", "");
+    for (const l of b.optional) out.push(`- ${esc(l.text)}`);
+    out.push("");
+  }
+  if (b.unclear.length) {
+    out.push("## Unclear wording", "");
+    for (const u of b.unclear) out.push(`- **${u.label}:** ${esc(u.reason)}${u.quote && !u.reason.includes(u.quote) ? ` (client: “${esc(u.quote)}”)` : ""}`);
+    out.push("");
+  }
+  if (b.missing.length) {
+    out.push("## Decisions still missing", "");
+    for (const m of b.missing) out.push(`- ${m.label}`);
+    out.push("");
+  }
+  out.push("## Deliverables checklist", "");
+  for (const c of b.checklist) out.push(`- [${c.confirmed ? "x" : " "}] ${esc(c.text)}`);
+  out.push("");
+  if (questions.length) {
+    out.push("## Questions for the client", "");
+    questions.forEach((q, i) => out.push(`${i + 1}. ${esc(q)}`));
+    out.push("");
+  }
+  if (b.request) {
+    out.push("## Original request, as written", "");
+    for (const l of b.request.split("\n")) out.push(`> ${esc(l)}`);
+    out.push("");
+  }
+  out.push("---", "", "_Every confirmed line is backed by the client's own words._", "");
+  return out.join("\n");
+}

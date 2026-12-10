@@ -18,6 +18,7 @@ import { PasteScreen } from "./PasteScreen";
 import { PrefsProvider, usePrefs } from "./prefs";
 import { RequestPane } from "./RequestPane";
 import { RequirementsPane } from "./RequirementsPane";
+import { Shortcuts } from "./Shortcuts";
 import { SlotStrip } from "./SlotStrip";
 import { Tour } from "./Tour";
 import { Chip, IconBack, IconSpark, Toast, type ToastAction } from "./ui";
@@ -96,6 +97,21 @@ function AppInner() {
   const [addDraft, setAddDraft] = useState<AddDraft | null>(null);
   const [removedKeys, setRemovedKeys] = useState<string[]>([]);
   const [offline, setOffline] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+
+  // "?" anywhere (outside text fields) shows the keyboard shortcuts.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return;
+      if (e.key === "?") {
+        e.preventDefault();
+        setShortcutsOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   useEffect(() => {
     const update = () => setOffline(!navigator.onLine);
@@ -314,8 +330,20 @@ function AppInner() {
     if (stage !== "review" || !review) return;
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
-      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (addDraft || shortcutsOpen) return;
+      if (e.key === "a") {
+        e.preventDefault();
+        setAddDraft({ quote: "", slot: activeSlot ?? "features" });
+        return;
+      }
+      if (e.key === "b") {
+        e.preventDefault();
+        setStage("brief");
+        window.scrollTo({ top: 0 });
+        return;
+      }
       const list = ["confirmed", "unclear", "missing"].flatMap((st) => review.slots.filter((s) => s.status === st).flatMap((s) => s.items.map((i) => i.id)));
       if (!list.length) return;
       const idx = selected ? list.indexOf(selected) : -1;
@@ -335,7 +363,7 @@ function AppInner() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [stage, review, selected]);
+  }, [stage, review, selected, addDraft, shortcutsOpen, activeSlot]);
 
   const sample = SAMPLES.find((s) => baseText.trim() === s.text.trim());
   const selectItem = (id: string | null) => {
@@ -546,6 +574,7 @@ function AppInner() {
                             });
                           }}
                           onAdd={(slot) => setAddDraft({ quote: "", slot: slot ?? activeSlot ?? "features" })}
+                          onShortcuts={() => setShortcutsOpen(true)}
                           onConfirm={(id) => {
                             setItems((its) => its.map((i) => (i.id === id ? { ...i, userConfirmed: true } : i)));
                             toast(t("confirmedByYou"));
@@ -602,6 +631,7 @@ function AppInner() {
             </AnimatePresence>
           </main>
           <Toast message={toastMsg} action={toastAction} />
+          <Shortcuts open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
           {analysis && (
             <AddDialog
               draft={addDraft}

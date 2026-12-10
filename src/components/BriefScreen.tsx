@@ -1,8 +1,8 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useMemo, useState } from "react";
-import { briefToText, type Brief } from "@/lib/brief";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { briefToMarkdown, briefToText, type Brief } from "@/lib/brief";
 import type { Review } from "@/lib/types";
 import { Readiness } from "./Indicators";
 import { usePrefs } from "./prefs";
@@ -39,6 +39,81 @@ function CopyButton({ getText, label, primary = false, onDone }: { getText: () =
         )}
       </AnimatePresence>
     </button>
+  );
+}
+
+function download(name: string, body: string, type: string) {
+  const url = URL.createObjectURL(new Blob([body], { type: `${type};charset=utf-8` }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function DownloadMenu({ markdown, text, onDone }: { markdown: () => string; text: () => string; onDone: (name: string) => void }) {
+  const { t } = usePrefs();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+  const stamp = new Date().toISOString().slice(0, 10);
+  const pick = (kind: "md" | "txt") => {
+    const name = `project-brief-${stamp}.${kind}`;
+    download(name, kind === "md" ? markdown() : text(), kind === "md" ? "text/markdown" : "text/plain");
+    setOpen(false);
+    onDone(name);
+  };
+  return (
+    <div ref={ref} className="relative">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className="inline-flex h-10 items-center gap-1.5 rounded-[10px] px-3 text-[13.5px] font-medium text-ink-2 ring-1 ring-rule hover:bg-paper-warm"
+      >
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14" />
+        </svg>
+        {t("download")}
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            role="menu"
+            initial={{ opacity: 0, y: -4, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.14 }}
+            className="paper absolute right-0 z-30 mt-1.5 w-[230px] overflow-hidden p-1 shadow-xl"
+          >
+            {(
+              [
+                ["md", t("dlMd"), t("dlMdSub")],
+                ["txt", t("dlTxt"), t("dlTxtSub")],
+              ] as const
+            ).map(([k, label, sub]) => (
+              <button key={k} role="menuitem" onClick={() => pick(k)} className="block w-full rounded-[8px] px-3 py-2 text-left hover:bg-paper-warm">
+                <span className="block text-[13.5px] font-semibold text-ink">{label}</span>
+                <span className="block text-[12px] text-ink-3">{sub}</span>
+              </button>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }
 
@@ -122,6 +197,11 @@ export function BriefScreen({
               </svg>
               {t("print")}
             </button>
+            <DownloadMenu
+              markdown={() => briefToMarkdown(brief, questions.filter((q) => q.trim()))}
+              text={() => (textMode ? freeText : generated)}
+              onDone={(name) => toast(`${t("downloaded")} ${name}`)}
+            />
             <CopyButton getText={() => (textMode ? freeText : generated)} label={t("copyBrief")} primary onDone={(ok) => ok && toast(t("copied"))} />
           </div>
 
