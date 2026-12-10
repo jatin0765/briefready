@@ -25,16 +25,17 @@ Built for **CodeEncoders India 2026, Round 2** by **Team Cache Me Out** (Jatin P
 7. [Main technical decisions](#main-technical-decisions)
 8. [APIs, models, libraries and services](#apis-models-libraries-and-services)
 9. [Evaluation](#evaluation)
-10. [User testing](#user-testing)
-11. [Screenshots](#screenshots)
-12. [Project structure](#project-structure)
-13. [Run it locally](#run-it-locally)
-14. [HTTP endpoints](#http-endpoints)
-15. [Privacy and security](#privacy-and-security)
-16. [Limitations](#limitations)
-17. [Next: Round 3](#next-round-3)
-18. [Team and contribution](#team-and-contribution)
-19. [AI use disclosure](#ai-use-disclosure)
+10. [Testing and quality](#testing-and-quality)
+11. [User testing](#user-testing)
+12. [Screenshots](#screenshots)
+13. [Project structure](#project-structure)
+14. [Run it locally](#run-it-locally)
+15. [HTTP endpoints](#http-endpoints)
+16. [Privacy and security](#privacy-and-security)
+17. [Limitations](#limitations)
+18. [Next: Round 3](#next-round-3)
+19. [Team and contribution](#team-and-contribution)
+20. [AI use disclosure](#ai-use-disclosure)
 
 ---
 
@@ -102,9 +103,15 @@ flowchart TB
         GM["gemini-3.8-flash<br/>then 3.7-flash, 3.5-flash,<br/>3.5-flash-lite when busy"]
     end
 
+    subgraph OpenRouterAPI["OpenRouter (second provider)"]
+        OM["free models in one call<br/>Gemma 4 26B, Nemotron 3.5 Lightning,<br/>then the free router"]
+    end
+
     UI -- "request text" --> API
     AN -- "masked text, JSON schema" --> GM
     GM -- "structured JSON" --> AN
+    AN -. "all Gemini models out of quota or busy" .-> OM
+    OM -. "structured JSON" .-> AN
     API -- "items, vague words,<br/>removed claims, notices" --> UI
 ```
 
@@ -334,7 +341,7 @@ Never commit a key. `.env*` files are git-ignored; on Vercel the key is an envir
 | Endpoint | Purpose |
 | --- | --- |
 | `POST /api/analyze` | Body `{ "text": "...", "clientSpeaker": "Priya" }`. Returns verified items, vague words, removed claims, instruction-like lines, speakers and notices. With `Accept: application/x-ndjson` it streams one progress line per step, then the result. Limited to 6,000 characters and 20 reviews per connection per hour. |
-| `GET /api/health` | Whether a model key is configured. `?ping=1` runs a tiny review; `?sample=bakery&reply=1` shows how each item and slot was decided. Never returns the key. |
+| `GET /api/health` | Whether a model key is configured. `?ping=1` runs a tiny review; `?ping=1&provider=fallback` tests the second provider alone; `?sample=bakery&reply=1` shows how each item and slot was decided. Lists models cooling down after quota errors. Never returns a key. |
 | `GET /api/eval?run=1` | Runs the 10-case evaluation (about 20 model calls). |
 
 ## Privacy and security
