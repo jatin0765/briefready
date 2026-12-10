@@ -99,7 +99,7 @@ export function BriefScreen({
             <textarea
               value={freeText}
               onChange={(e) => setFreeText(e.target.value)}
-              className="block h-[62vh] w-full resize-none bg-transparent px-6 py-5 font-mono text-[13px] leading-relaxed text-ink outline-none"
+              className="block h-[62vh] w-full resize-none bg-transparent px-6 py-5 text-[14px] leading-relaxed text-ink outline-none"
               aria-label="Brief as editable text"
             />
           ) : (

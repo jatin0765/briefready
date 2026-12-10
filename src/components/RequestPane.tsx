@@ -134,7 +134,22 @@ export function RequestPane({
                 </span>
               );
             }
-            if (sp.items.length === 0 && sp.vague.length === 0) return <span key={sp.start}>{chunk}</span>;
+            if (sp.items.length === 0 && sp.vague.length === 0) {
+              const parts = chunk.split(/(\n*Client reply\n)/);
+              return (
+                <span key={sp.start}>
+                  {parts.map((p, i) =>
+                    /^\n*Client reply\n$/.test(p) ? (
+                      <span key={i} className="mt-5 mb-1 block border-t border-dashed border-rule pt-3 font-sans text-[12px] font-semibold text-ink-3">
+                        Client reply
+                      </span>
+                    ) : (
+                      <span key={i}>{p}</span>
+                    ),
+                  )}
+                </span>
+              );
+            }
             const best = [...sp.items].sort((a, b) => a.end - a.start - (b.end - b.start))[0];
             const anyConfirmed = sp.items.some((i) => states.get(i.id)?.status === "confirmed");
             const cls = ["mark", "mark-sweep"];

@@ -1,5 +1,7 @@
 import { analyze, MAX_CHARS } from "@/lib/analyze";
 
+export const maxDuration = 60;
+
 // Best-effort limit per server instance: 20 reviews per IP per hour.
 const WINDOW_MS = 60 * 60 * 1000;
 const LIMIT = 20;

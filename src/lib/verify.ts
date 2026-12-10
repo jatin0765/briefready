@@ -5,7 +5,7 @@ import type { SlotId } from "./types";
 import { numbersIn } from "./values";
 
 const STOP = new Set(
-  "a an the and or of to for in on at by with from is are be been it its this that these those our your their my we you they i he she them us as can could should would will shall may might must do does did has have had not no yes but if so than then there here also very just only about into out up down over all any each some more most other such own same too what which who whom when where why how per via etc please want wants need needs needed like".split(" "),
+  "a an the and or of to for in on at by with from is are be been it its this that these those our your their my we you they i he she them us as can could should would will shall may might must do does did has have had not no yes but if so than then there here also very just only about into out up down over all any each some more most other such own same too what which who whom when where why how per via etc please want wants need needs needed like within around about approximately approx roughly client clients business company their them also already".split(" "),
 );
 
 /** Common Hinglish words and the English words a statement may use for them. */

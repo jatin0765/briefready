@@ -20,8 +20,8 @@ export function slotQuestion(s: SlotState): Question {
       if (conflict) return q(`${conflict}. How many pages should the site have, and which ones?`, "The page count drives effort and price.");
       const names = [...new Set(s.items.flatMap((i) => i.values.pageNames))];
       if (names.length) {
-        const list = names.map((n) => n.charAt(0).toUpperCase() + n.slice(1)).join(" and ");
-        return q(`You mentioned ${list}. Which pages should the site have, and how many in total?`, vagueTerms.length ? `${vagueTerms.join(", ")} needs a page count to price the work.` : "The page count drives effort and price.");
+        const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
+        return q(`You mentioned the ${list}. Which pages should the site have, and how many in total?`, vagueTerms.length ? `${vagueTerms.join(", ")} needs a page count to price the work.` : "The page count drives effort and price.");
       }
       return q("How many pages do you need, and which ones (for example Home, Menu, Gallery, Contact)?", "The page count drives effort and price.");
     }

@@ -154,3 +154,21 @@ describe("brief", () => {
     expect(b.toConfirm.length).toBe(10);
   });
 });
+
+describe("support check on realistic model statements", () => {
+  const ok: [string, string, Parameters<typeof supportCheck>[2]][] = [
+    ["Website for a yoga studio in Pune", "We run a yoga studio in Pune and want a website", "goal"],
+    ["Visitors can book trial classes", "so people can book trial classes", "features"],
+    ["Budget ₹35,000–45,000", "Our budget is ₹35,000–45,000", "budget"],
+    ["Delivery within 3 weeks", "We need it in 3 weeks", "deadline"],
+    ["Content in English and Hindi", "It must be in English and Hindi", "languages"],
+    ["No online payment", "no payments", "features"],
+    ["Client already has a logo", "We already have a logo", "design"],
+    ["Website for the bakery's second outlet in Dehradun", "we’re opening a second outlet of our bakery in Dehradun", "goal"],
+    ["Mobile-friendly design", "mobile friendly", "devices"],
+    ["One-page site", "Ek simple sa one-page site chahiye", "pages"],
+  ];
+  test.each(ok)("accepts: %s", (st, q, slot) => {
+    expect(supportCheck(st, q, slot).ok).toBe(true);
+  });
+});
