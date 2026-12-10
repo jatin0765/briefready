@@ -28,7 +28,10 @@ export async function GET(request: Request) {
       : sample.text
     : "We need a 3 page website for our cafe by 15 March 2027. Budget is ₹30,000.";
   const t0 = Date.now();
-  const a = await analyze(text, { apiKey: process.env.GEMINI_API_KEY, model, fallback: fb });
+  // ?provider=fallback tests the second provider alone (Gemini is not called).
+  const onlyFallback = params.get("provider") === "fallback";
+  if (onlyFallback && !fb) return Response.json({ ok: false, error: "No second provider configured (FALLBACK_API_KEY)." });
+  const a = await analyze(text, onlyFallback ? { fallback: fb } : { apiKey: process.env.GEMINI_API_KEY, model, fallback: fb });
   const base = {
     ok: a.mode === "model",
     modelConfigured: configured,
