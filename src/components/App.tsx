@@ -9,6 +9,7 @@ import type { Analysis, Item, Overrides, Review, SlotId } from "@/lib/types";
 import { BriefScreen } from "./BriefScreen";
 import { Connector } from "./Connector";
 import { Header, type Stage } from "./Header";
+import { InfoBadge } from "./InfoBadge";
 import { Coverage, Readiness } from "./Indicators";
 import { Loading } from "./Loading";
 import { PasteScreen } from "./PasteScreen";
@@ -489,6 +490,7 @@ function AppInner() {
             </AnimatePresence>
           </main>
           <Toast message={toastMsg} />
+          <InfoBadge raised={stage === "review"} />
         </div>
       </LayoutGroup>
     </MotionConfig>
