@@ -3,64 +3,122 @@ import type { Question, SlotState } from "./types";
 
 const MAX_QUESTIONS = 7;
 
-function nextYearFor(iso: string): string {
-  return iso.slice(0, 4);
-}
-
-/** One plain question that would settle this slot, written for the client. */
+/** One plain question that would settle this slot, written for the client, in English and Hinglish. */
 export function slotQuestion(s: SlotState): Question {
-  const q = (text: string, why: string): Question => ({ id: `q-${s.id}`, slot: s.id, priority: s.priority, text, why });
+  const q = (text: string, hinglish: string, why: string): Question => ({ id: `q-${s.id}`, slot: s.id, priority: s.priority, text, hinglish, why });
   const vagueTerms = s.vague.map((v) => `“${v.term}”`);
   const conflict = s.reasons.find((r) => /^Different|both asked/.test(r));
 
   switch (s.id) {
     case "goal":
-      return q("What should this website achieve for your business, and who is it mainly for?", "The goal decides which pages and features matter most.");
+      return q(
+        "What should this website achieve for your business, and who is it mainly for?",
+        "Is website se aapke business ko kya fayda chahiye, aur ye mainly kiske liye hai?",
+        "The goal decides which pages and features matter most.",
+      );
     case "pages": {
-      if (conflict) return q(`${conflict}. How many pages should the site have, and which ones?`, "The page count drives effort and price.");
+      if (conflict)
+        return q(
+          `${conflict}. How many pages should the site have, and which ones?`,
+          `${conflict.replace("Different page counts:", "Aapne do alag page count bataye:")}. Site mein kitne pages chahiye, aur kaun se?`,
+          "The page count drives effort and price.",
+        );
       const names = [...new Set(s.items.flatMap((i) => i.values.pageNames))];
       if (names.length) {
         const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
-        return q(`You mentioned the ${list}. Which pages should the site have, and how many in total?`, vagueTerms.length ? `${vagueTerms.join(", ")} needs a page count to price the work.` : "The page count drives effort and price.");
+        const listHi = names.length > 1 ? `${names.slice(0, -1).join(", ")} aur ${names[names.length - 1]}` : names[0];
+        return q(
+          `You mentioned the ${list}. Which pages should the site have, and how many in total?`,
+          `Aapne ${listHi} bataya. Site mein kaun se pages chahiye, aur total kitne?`,
+          vagueTerms.length ? `${vagueTerms.join(", ")} needs a page count to price the work.` : "The page count drives effort and price.",
+        );
       }
-      return q("How many pages do you need, and which ones (for example Home, Menu, Gallery, Contact)?", "The page count drives effort and price.");
+      return q(
+        "How many pages do you need, and which ones (for example Home, Menu, Gallery, Contact)?",
+        "Kitne pages chahiye, aur kaun se (jaise Home, Menu, Gallery, Contact)?",
+        "The page count drives effort and price.",
+      );
     }
     case "features": {
-      if (conflict) return q("Should the website take online payments or not?", conflict + ".");
+      if (conflict) return q("Should the website take online payments or not?", "Website pe online payment chahiye ya nahi?", conflict + ".");
       if (s.reasons.some((r) => r.startsWith("Bookings need"))) {
-        return q("Should customers pay online when they book, or pay at the venue?", "Online payment adds a payment gateway and testing.");
+        return q(
+          "Should customers pay online when they book, or pay at the venue?",
+          "Booking ke time customer online pay karega, ya venue pe aake?",
+          "Online payment adds a payment gateway and testing.",
+        );
       }
       if (s.reasons.some((r) => r.startsWith("Online orders need"))) {
-        return q("For online orders, how will customers pay (UPI, card or cash) and how will they get their order (delivery or pickup)?", "Payment and delivery change the build a lot.");
+        return q(
+          "For online orders, how will customers pay (UPI, card or cash) and how will they get their order (delivery or pickup)?",
+          "Online order mein customer pay kaise karega (UPI, card ya cash), aur order kaise milega (delivery ya pickup)?",
+          "Payment and delivery change the build a lot.",
+        );
       }
-      return q("What should visitors be able to do on the website (for example order, book, contact you)?", "Features drive most of the effort.");
+      return q(
+        "What should visitors be able to do on the website (for example order, book, contact you)?",
+        "Website pe visitors kya kar paayein (jaise order, booking, aapse contact)?",
+        "Features drive most of the effort.",
+      );
     }
     case "budget":
-      if (conflict) return q(`${conflict}. Which budget should we plan for?`, "Two different amounts were mentioned.");
-      return q("Could you share a budget range so we can suggest the right scope?", vagueTerms.length ? `${vagueTerms.join(", ")} does not give an amount.` : "A range lets us match scope to budget.");
+      if (conflict)
+        return q(`${conflict}. Which budget should we plan for?`, "Aapne do alag budget bataye. Hum kaunse budget ke hisaab se plan karein?", "Two different amounts were mentioned.");
+      return q(
+        "Could you share a budget range so we can suggest the right scope?",
+        "Kya aap ek budget range bata sakte hain, taaki hum sahi scope suggest kar sakein?",
+        vagueTerms.length ? `${vagueTerms.join(", ")} does not give an amount.` : "A range lets us match scope to budget.",
+      );
     case "deadline": {
-      if (conflict) return q(`${conflict}. Which date is the real deadline?`, "Two different dates were mentioned.");
+      if (conflict)
+        return q(`${conflict}. Which date is the real deadline?`, "Aapne do alag dates batayi. Asli deadline kaunsi hai?", "Two different dates were mentioned.");
       const noYear = s.items.flatMap((i) => i.values.dates).find((d) => !d.hasYear);
       if (noYear) {
-        return q(`Is the launch on ${formatDayMonth(noYear.iso)} ${nextYearFor(noYear.iso)}?`, "The year was not stated, so the deadline cannot be planned yet.");
+        const d = `${formatDayMonth(noYear.iso)} ${noYear.iso.slice(0, 4)}`;
+        return q(`Is the launch on ${d}?`, `Kya launch ${d} ko hai?`, "The year was not stated, so the deadline cannot be planned yet.");
       }
-      return q("By what date must the website be live?", vagueTerms.length ? `${vagueTerms.join(", ")} is not a date.` : "No deadline was given.");
+      return q(
+        "By what date must the website be live?",
+        "Website kis date tak live honi chahiye?",
+        vagueTerms.length ? `${vagueTerms.join(", ")} is not a date.` : "No deadline was given.",
+      );
     }
     case "content":
-      return q("Who will provide the text and photos for the website?", "Writing content can double the timeline if nobody owns it.");
+      return q(
+        "Who will provide the text and photos for the website?",
+        "Website ka text aur photos kaun dega?",
+        "Writing content can double the timeline if nobody owns it.",
+      );
     case "design":
-      if (vagueTerms.length) return q(`You asked for a ${s.vague[0].term} look. Could you share two or three websites you like?`, `${vagueTerms.join(", ")} means different things to different people.`);
-      return q("Do you have brand colours, a logo or websites you like that we should follow?", "References prevent redesign rounds.");
+      if (vagueTerms.length)
+        return q(
+          `You asked for a ${s.vague[0].term} look. Could you share two or three websites you like?`,
+          `Aapne ${s.vague[0].term} look bola. Kya aap 2-3 websites share kar sakte hain jo aapko pasand hain?`,
+          `${vagueTerms.join(", ")} means different things to different people.`,
+        );
+      return q(
+        "Do you have brand colours, a logo or websites you like that we should follow?",
+        "Kya aapke paas brand colours, logo ya pasand ki websites hain jinko follow karein?",
+        "References prevent redesign rounds.",
+      );
     case "done":
-      return q("What must be working for you to approve the website as finished?", "A clear finish line avoids endless changes.");
+      return q(
+        "What must be working for you to approve the website as finished?",
+        "Website ko final approve karne ke liye kya-kya kaam karna chahiye?",
+        "A clear finish line avoids endless changes.",
+      );
     case "hosting":
-      return q("Do you already own a domain and hosting, or should we arrange them?", "Domain and hosting are a separate cost and setup task.");
+      return q(
+        "Do you already own a domain and hosting, or should we arrange them?",
+        "Kya aapke paas domain aur hosting pehle se hai, ya hum arrange karein?",
+        "Domain and hosting are a separate cost and setup task.",
+      );
     case "devices":
-      return q("Should the site work equally well on phones and computers?", "Most customers will visit on a phone.");
+      return q("Should the site work equally well on phones and computers?", "Kya site phone aur computer dono pe achhe se chalni chahiye?", "Most customers will visit on a phone.");
     case "languages":
-      return q("Which languages should the website be in?", "Each extra language adds content and testing work.");
+      return q("Which languages should the website be in?", "Website kin languages mein honi chahiye?", "Each extra language adds content and testing work.");
     case "revisions":
-      return q("How many rounds of changes should the price include?", "Revision limits keep the project on budget.");
+      return q("How many rounds of changes should the price include?", "Price mein changes ke kitne rounds include hone chahiye?", "Revision limits keep the project on budget.");
   }
 }
 

@@ -5,29 +5,32 @@ import { useEffect, useMemo, useState } from "react";
 import { briefToText, type Brief } from "@/lib/brief";
 import type { Review } from "@/lib/types";
 import { Readiness } from "./Indicators";
+import { usePrefs } from "./prefs";
 import { Chip, copyText, IconCheck, IconCopy, IconPen } from "./ui";
 
-function CopyButton({ getText, label, primary = false }: { getText: () => string; label: string; primary?: boolean }) {
+function CopyButton({ getText, label, primary = false, onDone }: { getText: () => string; label: string; primary?: boolean; onDone?: (ok: boolean) => void }) {
+  const { t } = usePrefs();
   const [done, setDone] = useState<null | boolean>(null);
   return (
     <button
       onClick={async () => {
         const ok = await copyText(getText());
         setDone(ok);
+        onDone?.(ok);
         setTimeout(() => setDone(null), 1800);
       }}
-      className={`inline-flex h-9 items-center gap-2 rounded-[8px] px-3.5 text-[13.5px] font-semibold transition-[background-color,transform] duration-150 active:scale-[0.97] ${
-        primary ? "bg-ink text-white hover:bg-[#1b2d50]" : "bg-paper text-ink ring-1 ring-rule hover:bg-white"
+      className={`inline-flex h-10 items-center gap-2 rounded-[10px] px-4 text-[14px] font-semibold transition-[background-color,transform] duration-150 active:scale-[0.97] ${
+        primary ? "bg-ink text-on-ink hover:bg-ink/90" : "bg-paper text-ink ring-1 ring-rule hover:bg-paper-warm"
       }`}
     >
       <AnimatePresence mode="wait" initial={false}>
         {done ? (
           <motion.span key="ok" initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ opacity: 0 }} className="inline-flex items-center gap-2">
-            <IconCheck size={15} /> Copied
+            <IconCheck size={15} /> {t("copied")}
           </motion.span>
         ) : done === false ? (
           <motion.span key="fail" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            Select the text and copy it
+            {t("copyFailed")}
           </motion.span>
         ) : (
           <motion.span key="idle" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="inline-flex items-center gap-2">
@@ -39,6 +42,16 @@ function CopyButton({ getText, label, primary = false }: { getText: () => string
   );
 }
 
+function SectionTitle({ n, children, tone = "ink" }: { n: number; children: React.ReactNode; tone?: "ink" | "teal" | "rose" | "amber" }) {
+  const color = { ink: "text-ink", teal: "text-teal", rose: "text-rose", amber: "text-amber-ink" }[tone];
+  return (
+    <h4 className={`flex items-baseline gap-2.5 font-sans text-[14px] font-semibold ${color}`}>
+      <span className="font-serif text-[15px] text-ink-3 tabular-nums">{n}.</span>
+      {children}
+    </h4>
+  );
+}
+
 export function BriefScreen({
   brief,
   review,
@@ -46,6 +59,7 @@ export function BriefScreen({
   onReply,
   hasReply,
   sampleReply,
+  toast,
 }: {
   brief: Brief;
   review: Review;
@@ -53,76 +67,115 @@ export function BriefScreen({
   onReply: (reply: string) => void;
   hasReply: boolean;
   sampleReply?: string;
+  toast: (m: string) => void;
 }) {
-  const [questions, setQuestions] = useState<string[]>(brief.questions);
+  const { t, qlang, setQLang, lang } = usePrefs();
+  const source = qlang === "hinglish" ? brief.questionsHinglish : brief.questions;
+  const [questions, setQuestions] = useState<string[]>(source);
   const [textMode, setTextMode] = useState(false);
   const [freeText, setFreeText] = useState("");
   const [reply, setReply] = useState("");
 
-  useEffect(() => setQuestions(brief.questions), [brief.questions]);
+  useEffect(() => setQuestions(source), [source]);
   const generated = useMemo(() => briefToText(brief, questions.filter((q) => q.trim())), [brief, questions]);
   useEffect(() => setFreeText(generated), [generated]);
 
-  const questionsText = () => questions.filter((q) => q.trim()).map((q, i) => `${i + 1}. ${q}`).join("\n");
+  const clean = questions.filter((q) => q.trim());
+  const questionsText = () => clean.map((q, i) => `${i + 1}. ${q}`).join("\n");
+  const waText = `${t("greeting")}\n\n${questionsText()}\n\n${t("signoff")}`;
+  const today = new Date().toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN", { day: "numeric", month: "long", year: "numeric" });
 
+  let n = 0;
   return (
-    <div className="mx-auto w-full max-w-[1180px] px-5 pt-6 pb-12 sm:px-8">
-      <div className="mb-5 flex flex-wrap items-center gap-3">
+    <div className="mx-auto w-full max-w-[1240px] px-5 pt-7 pb-16 sm:px-8">
+      <div className="no-print mb-6 flex flex-wrap items-end gap-4">
         <div className="mr-auto">
-          <h1 className="font-serif text-[30px] leading-tight font-semibold text-ink">Brief and questions</h1>
-          <p className="text-[13.5px] text-ink-2">Only confirmed items are written into the brief. Everything else becomes a question.</p>
+          <h1 className="font-serif text-[32px] leading-tight font-semibold text-ink">{t("briefTitle")}</h1>
+          <p className="mt-1 text-[14.5px] text-ink-2">{t("briefSub")}</p>
         </div>
-        <Readiness review={review} compact />
+        <Readiness review={review} />
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+      <div className="grid gap-6 lg:grid-cols-12">
         <motion.article
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ type: "spring", stiffness: 200, damping: 26 }}
-          className="paper overflow-hidden"
-          aria-label="Draft brief"
+          className="paper print-sheet overflow-hidden lg:col-span-7"
+          aria-label={t("draftBrief")}
         >
-          <div className="flex flex-wrap items-center gap-2 border-b border-rule-2 px-5 py-3">
-            <h2 className="mr-auto text-[13px] font-semibold text-ink">Draft brief</h2>
+          <div className="no-print flex flex-wrap items-center gap-2 border-b border-rule-2 px-5 py-3">
+            <h2 className="mr-auto text-[14px] font-semibold text-ink">{t("draftBrief")}</h2>
             <button
               onClick={() => setTextMode((v) => !v)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-[8px] px-3 text-[13px] font-medium text-ink-2 ring-1 ring-rule hover:bg-white"
+              className="inline-flex h-10 items-center gap-1.5 rounded-[10px] px-3 text-[13.5px] font-medium text-ink-2 ring-1 ring-rule hover:bg-paper-warm"
               aria-pressed={textMode}
             >
-              <IconPen /> {textMode ? "Show formatted" : "Edit as text"}
+              <IconPen /> {textMode ? t("showFormatted") : t("editAsText")}
             </button>
-            <CopyButton getText={() => (textMode ? freeText : generated)} label="Copy brief" primary />
+            <button
+              onClick={() => window.print()}
+              className="hidden h-10 items-center gap-1.5 rounded-[10px] px-3 text-[13.5px] font-medium text-ink-2 ring-1 ring-rule hover:bg-paper-warm sm:inline-flex"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+                <path d="M7 9V3h10v6M7 18H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7z" />
+              </svg>
+              {t("print")}
+            </button>
+            <CopyButton getText={() => (textMode ? freeText : generated)} label={t("copyBrief")} primary onDone={(ok) => ok && toast(t("copied"))} />
           </div>
 
           {textMode ? (
             <textarea
               value={freeText}
               onChange={(e) => setFreeText(e.target.value)}
-              className="block h-[62vh] w-full resize-none bg-transparent px-6 py-5 text-[14px] leading-relaxed text-ink outline-none"
+              className="block h-[66vh] w-full resize-none bg-paper-warm px-7 py-6 text-[14.5px] leading-relaxed text-ink outline-none"
               aria-label="Brief as editable text"
             />
           ) : (
-            <div className="px-6 py-6 font-serif text-ink sm:px-9 sm:py-8">
-              <div className="text-[12px] font-sans text-ink-3">Project brief</div>
-              <h3 className="mt-1 text-[26px] leading-tight font-semibold [font-variation-settings:'opsz'_40]">
-                {brief.summary ?? <span className="text-ink-3 italic">Goal to be confirmed</span>}
-              </h3>
+            <div className="bg-paper-warm/60 px-6 py-8 font-serif text-ink sm:px-12 sm:py-12">
+              <div className="flex items-start justify-between gap-4 border-b border-rule pb-5 font-sans">
+                <div>
+                  <div className="text-[12.5px] font-medium text-ink-3">{t("projectBrief")}</div>
+                  <h3 className="mt-1.5 font-serif text-[28px] leading-[1.15] font-semibold [font-variation-settings:'opsz'_40]">
+                    {brief.summary ?? <span className="text-ink-3 italic">{t("goalTbc")}</span>}
+                  </h3>
+                </div>
+                <div className="shrink-0 text-right text-[12px] leading-relaxed text-ink-3">
+                  {today}
+                  <br />
+                  BriefReady
+                </div>
+              </div>
 
               {brief.confirmed.length > 0 && (
-                <section className="mt-6">
-                  <h4 className="font-sans text-[13px] font-semibold text-teal">Confirmed requirements</h4>
-                  <dl className="mt-2 divide-y divide-rule-2">
+                <section className="mt-7">
+                  <SectionTitle n={++n} tone="teal">
+                    {t("secConfirmed")}
+                  </SectionTitle>
+                  <dl className="mt-3 divide-y divide-rule-2">
                     {brief.confirmed.map((g) => (
-                      <div key={g.slot} className="grid gap-1 py-2.5 sm:grid-cols-[150px_1fr]">
+                      <div key={g.slot} className="grid gap-1 py-3 sm:grid-cols-[160px_1fr]">
                         <dt className="font-sans text-[13px] text-ink-3">{g.label}</dt>
-                        <dd className="space-y-1.5">
+                        <dd className="space-y-2">
                           {g.lines.map((l) => (
-                            <div key={l.id} className="text-[16.5px] leading-snug">
+                            <div key={l.id} className="text-[17px] leading-snug">
                               {l.text}
-                              {l.edited && <span className="ml-2 align-middle"><Chip>Edited</Chip></span>}
-                              {l.userConfirmed && <span className="ml-2 align-middle"><Chip tone="teal">Confirmed by you</Chip></span>}
-                              {l.quote && <div className="font-sans text-[12px] text-ink-3">Client: “{l.quote}”</div>}
+                              {l.edited && (
+                                <span className="ml-2 align-middle">
+                                  <Chip>{t("edited")}</Chip>
+                                </span>
+                              )}
+                              {l.userConfirmed && (
+                                <span className="ml-2 align-middle">
+                                  <Chip tone="teal">{t("confirmedByYou")}</Chip>
+                                </span>
+                              )}
+                              {l.quote && (
+                                <div className="mt-0.5 font-sans text-[12.5px] text-ink-3">
+                                  {t("clientSaid")} “{l.quote}”
+                                </div>
+                              )}
                             </div>
                           ))}
                         </dd>
@@ -133,9 +186,11 @@ export function BriefScreen({
               )}
 
               {brief.excluded.length > 0 && (
-                <section className="mt-6">
-                  <h4 className="font-sans text-[13px] font-semibold text-rose">Explicitly excluded</h4>
-                  <ul className="mt-2 list-disc space-y-1 pl-5 text-[16px]">
+                <section className="mt-7">
+                  <SectionTitle n={++n} tone="rose">
+                    {t("secExcluded")}
+                  </SectionTitle>
+                  <ul className="mt-3 list-disc space-y-1 pl-6 text-[16.5px]">
                     {brief.excluded.map((l) => (
                       <li key={l.id}>{l.text}</li>
                     ))}
@@ -144,9 +199,9 @@ export function BriefScreen({
               )}
 
               {brief.optional.length > 0 && (
-                <section className="mt-6">
-                  <h4 className="font-sans text-[13px] font-semibold text-ink-2">Optional or later</h4>
-                  <ul className="mt-2 list-disc space-y-1 pl-5 text-[16px]">
+                <section className="mt-7">
+                  <SectionTitle n={++n}>{t("secOptional")}</SectionTitle>
+                  <ul className="mt-3 list-disc space-y-1 pl-6 text-[16.5px]">
                     {brief.optional.map((l) => (
                       <li key={l.id}>{l.text}</li>
                     ))}
@@ -155,26 +210,28 @@ export function BriefScreen({
               )}
 
               {brief.toConfirm.length > 0 && (
-                <section className="mt-6">
-                  <h4 className="font-sans text-[13px] font-semibold text-amber-ink">To be confirmed</h4>
-                  <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
-                    {brief.toConfirm.map((t) => (
-                      <li key={t.slot} className="rounded-[6px] border border-dashed border-ink/20 px-3 py-1.5 font-sans text-[13px]">
-                        <span className="font-semibold text-ink">{t.label}</span>
-                        <span className="text-ink-3"> · {t.reason}</span>
+                <section className="mt-7">
+                  <SectionTitle n={++n} tone="amber">
+                    {t("secToConfirm")}
+                  </SectionTitle>
+                  <ul className="mt-3 grid gap-2 font-sans sm:grid-cols-2">
+                    {brief.toConfirm.map((x) => (
+                      <li key={x.slot} className="rounded-[8px] border border-dashed border-ink/20 px-3 py-2 text-[13.5px]">
+                        <span className="font-semibold text-ink">{x.label}</span>
+                        <span className="block text-[12.5px] text-ink-3">{x.reason}</span>
                       </li>
                     ))}
                   </ul>
                 </section>
               )}
 
-              <section className="mt-6">
-                <h4 className="font-sans text-[13px] font-semibold text-ink">Deliverables checklist</h4>
-                <ul className="mt-2 space-y-1.5 font-sans text-[14px]">
+              <section className="mt-7">
+                <SectionTitle n={++n}>{t("secChecklist")}</SectionTitle>
+                <ul className="mt-3 space-y-2 font-sans text-[14.5px]">
                   {brief.checklist.map((c, i) => (
-                    <li key={i} className="flex items-start gap-2.5">
-                      <span className={`mt-[3px] grid size-4 shrink-0 place-items-center rounded-[4px] border ${c.confirmed ? "border-teal bg-teal text-white" : "border-dashed border-ink/35"}`}>
-                        {c.confirmed && <IconCheck size={11} />}
+                    <li key={i} className="flex items-start gap-3">
+                      <span className={`mt-[2px] grid size-[18px] shrink-0 place-items-center rounded-[5px] border ${c.confirmed ? "border-teal bg-teal text-on-ink" : "border-dashed border-ink/35"}`}>
+                        {c.confirmed && <IconCheck size={12} />}
                       </span>
                       <span className={c.confirmed ? "text-ink" : "text-ink-3"}>{c.text}</span>
                     </li>
@@ -182,50 +239,83 @@ export function BriefScreen({
                 </ul>
               </section>
 
-              <p className="mt-7 border-t border-rule-2 pt-3 font-sans text-[12px] text-ink-3">{brief.status}</p>
+              <p className="mt-9 border-t border-rule pt-4 font-sans text-[12.5px] leading-relaxed text-ink-3">{brief.status}</p>
             </div>
           )}
         </motion.article>
 
-        <div className="flex min-w-0 flex-col gap-5">
+        <div className="no-print flex min-w-0 flex-col gap-6 lg:col-span-5">
           <motion.section
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ type: "spring", stiffness: 200, damping: 26, delay: 0.06 }}
             className="paper overflow-hidden"
-            aria-label="Questions for the client"
+            aria-label={t("questionsToSend")}
           >
-            <div className="flex items-center gap-2 border-b border-rule-2 px-5 py-3">
-              <h2 className="mr-auto text-[13px] font-semibold text-ink">
-                Questions to send <span className="font-normal text-ink-3">({questions.filter((q) => q.trim()).length})</span>
+            <div className="flex flex-wrap items-center gap-2 border-b border-rule-2 px-5 py-3">
+              <h2 className="mr-auto text-[14px] font-semibold text-ink">
+                {t("questionsToSend")} <span className="font-normal text-ink-3">({clean.length})</span>
               </h2>
-              <CopyButton getText={questionsText} label="Copy questions" />
+              <div className="flex items-center rounded-[9px] bg-desk p-0.5 text-[12.5px]" role="radiogroup" aria-label={t("qLang")}>
+                {(["en", "hinglish"] as const).map((q) => (
+                  <button
+                    key={q}
+                    role="radio"
+                    aria-checked={qlang === q}
+                    onClick={() => setQLang(q)}
+                    className={`rounded-[7px] px-2.5 py-1 font-medium transition-colors ${qlang === q ? "bg-paper text-ink shadow-sm" : "text-ink-3 hover:text-ink"}`}
+                  >
+                    {q === "en" ? t("english") : t("hinglish")}
+                  </button>
+                ))}
+              </div>
             </div>
             <ol className="space-y-1 px-3 py-3">
-              {questions.map((q, i) => (
-                <li key={i} className="group flex items-start gap-2 rounded-[8px] px-2 py-1.5 hover:bg-white">
-                  <span className="mt-[7px] w-4 shrink-0 text-right font-serif text-[14px] font-semibold text-ink-3 tabular-nums">{i + 1}</span>
-                  <textarea
-                    value={q}
-                    rows={2}
-                    onChange={(e) => setQuestions((qs) => qs.map((x, j) => (j === i ? e.target.value : x)))}
-                    className="min-h-[2.6em] flex-1 resize-none rounded-[6px] border border-transparent bg-transparent px-1.5 py-1 text-[14px] leading-snug text-ink outline-none [field-sizing:content] focus:border-rule focus:bg-white"
-                    aria-label={`Question ${i + 1}`}
-                  />
-                  <button
-                    onClick={() => setQuestions((qs) => qs.filter((_, j) => j !== i))}
-                    className="mt-1 rounded-[6px] px-1.5 py-0.5 text-[12px] text-ink-3 opacity-0 group-hover:opacity-100 hover:bg-slate focus:opacity-100"
-                    aria-label={`Remove question ${i + 1}`}
+              <AnimatePresence initial={false}>
+                {questions.map((q, i) => (
+                  <motion.li
+                    key={`${qlang}-${i}`}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ delay: i * 0.03 }}
+                    className="group flex items-start gap-2.5 rounded-[10px] px-2 py-1.5 hover:bg-paper-warm"
                   >
-                    Remove
-                  </button>
-                </li>
-              ))}
-              {questions.length === 0 && <li className="px-3 py-2 text-[13px] text-ink-3">No open questions. Every decision is confirmed or marked not applicable.</li>}
+                    <span className="mt-[7px] w-5 shrink-0 text-right font-serif text-[15px] font-semibold text-ink-3 tabular-nums">{i + 1}</span>
+                    <textarea
+                      value={q}
+                      rows={2}
+                      onChange={(e) => setQuestions((qs) => qs.map((x, j) => (j === i ? e.target.value : x)))}
+                      className="min-h-[2.6em] flex-1 resize-none rounded-[8px] border border-transparent bg-transparent px-2 py-1 text-[14.5px] leading-snug text-ink outline-none [field-sizing:content] focus:border-rule focus:bg-paper"
+                      aria-label={`Question ${i + 1}`}
+                    />
+                    <button
+                      onClick={() => setQuestions((qs) => qs.filter((_, j) => j !== i))}
+                      className="mt-1 rounded-[7px] px-1.5 py-0.5 text-[12px] text-ink-3 opacity-0 group-hover:opacity-100 hover:bg-slate focus:opacity-100"
+                      aria-label={`${t("remove")} ${i + 1}`}
+                    >
+                      {t("remove")}
+                    </button>
+                  </motion.li>
+                ))}
+              </AnimatePresence>
+              {questions.length === 0 && <li className="px-3 py-2 text-[13.5px] text-ink-3">{t("noOpen")}</li>}
             </ol>
-            <div className="border-t border-rule-2 px-5 py-2.5">
-              <button onClick={() => setQuestions((qs) => [...qs, ""])} className="text-[13px] font-medium text-ink-2 hover:text-ink">
-                Add a question
+            <div className="flex flex-wrap items-center gap-2 border-t border-rule-2 bg-desk/40 px-4 py-3">
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(waText)}`}
+                target="_blank"
+                rel="noreferrer"
+                className={`inline-flex h-10 items-center gap-2 rounded-[10px] bg-[#1f8f4e] px-4 text-[14px] font-semibold text-white transition-[transform,opacity] hover:opacity-90 active:scale-[0.97] ${clean.length ? "" : "pointer-events-none opacity-40"}`}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+                  <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .6l-.4.6-.3.4c-.1.1-.2.3-.1.5.6 1 1.3 1.7 2.2 2.3.4.2.8.4 1 .5.2.1.4.1.5-.1l.7-.9c.2-.2.4-.2.6-.1l1.9.9c.2.1.4.2.4.3.1.2.1.9-.2 1.7z" />
+                </svg>
+                {t("whatsapp")}
+              </a>
+              <CopyButton getText={questionsText} label={t("copyQuestions")} onDone={(ok) => ok && toast(t("copied"))} />
+              <button onClick={() => setQuestions((qs) => [...qs, ""])} className="ml-auto text-[13px] font-medium text-ink-2 hover:text-ink">
+                + {t("addQuestion")}
               </button>
             </div>
           </motion.section>
@@ -235,37 +325,37 @@ export function BriefScreen({
             animate={{ opacity: 1, y: 0 }}
             transition={{ type: "spring", stiffness: 200, damping: 26, delay: 0.12 }}
             className="paper overflow-hidden"
-            aria-label="Client reply"
+            aria-label={t("gotReply")}
           >
-            <div className="border-b border-rule-2 px-5 py-3">
-              <h2 className="text-[13px] font-semibold text-ink">Got the client&apos;s answers?</h2>
-              <p className="text-[12.5px] text-ink-2">Paste the reply. The review runs again on the request plus the reply, and the slots update.</p>
+            <div className="border-b border-rule-2 px-5 py-3.5">
+              <h2 className="text-[14px] font-semibold text-ink">{t("gotReply")}</h2>
+              <p className="mt-0.5 text-[13px] text-ink-2">{t("gotReplySub")}</p>
             </div>
             <textarea
               value={reply}
               onChange={(e) => setReply(e.target.value)}
-              placeholder="Paste the client's reply here"
-              className="paper-lined block h-[120px] w-full resize-y bg-transparent px-5 py-3 font-serif text-[16px] leading-[1.75em] text-ink outline-none placeholder:text-ink-3/80"
+              placeholder={t("replyPlaceholder")}
+              className="paper-lined block h-[124px] w-full resize-y px-5 py-3 font-serif text-[16.5px] leading-[1.8em] text-ink outline-none placeholder:text-ink-3/75"
             />
             <div className="flex flex-wrap items-center gap-3 border-t border-rule-2 bg-desk/40 px-4 py-3">
               <button
                 disabled={reply.trim().length < 3}
                 onClick={() => onReply(reply)}
-                className="inline-flex h-9 items-center rounded-[8px] bg-ink px-4 text-[13.5px] font-semibold text-white transition-[opacity,transform] active:scale-[0.98] disabled:opacity-40"
+                className="inline-flex h-10 items-center rounded-[10px] bg-ink px-4 text-[14px] font-semibold text-on-ink transition-[opacity,transform] active:scale-[0.98] disabled:opacity-35"
               >
-                Update review with reply
+                {t("updateReview")}
               </button>
               {sampleReply && !hasReply && reply !== sampleReply && (
-                <button onClick={() => setReply(sampleReply)} className="text-[12.5px] font-medium text-ink-2 underline decoration-rule underline-offset-4 hover:text-ink">
-                  Use the sample reply
+                <button onClick={() => setReply(sampleReply)} className="text-[13px] font-medium text-ink-2 underline decoration-rule underline-offset-4 hover:text-ink">
+                  {t("useSampleReply")}
                 </button>
               )}
-              {hasReply && <span className="text-[12px] text-ink-3">A reply is already included.</span>}
+              {hasReply && <span className="text-[12.5px] text-ink-3">{t("replyIncluded")}</span>}
             </div>
           </motion.section>
 
-          <button onClick={onBack} className="self-start text-[13px] font-medium text-ink-2 hover:text-ink">
-            Back to the review
+          <button onClick={onBack} className="self-start text-[14px] font-medium text-ink-2 hover:text-ink">
+            ← {t("backToReview")}
           </button>
         </div>
       </div>

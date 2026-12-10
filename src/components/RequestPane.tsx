@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { clientRanges, inRanges, parseSpeakers } from "@/lib/speakers";
 import { itemState } from "@/lib/status";
 import type { Analysis, Item, VagueHit } from "@/lib/types";
+import { usePrefs } from "./prefs";
 
 interface Span {
   start: number;
@@ -67,6 +68,7 @@ export function RequestPane({
   runKey: number;
   onChangeClient: (name: string) => void;
 }) {
+  const { t } = usePrefs();
   const text = analysis.text;
   const ranges = useMemo(() => {
     const { segments } = parseSpeakers(text);
@@ -91,30 +93,33 @@ export function RequestPane({
   refs.current.clear();
 
   return (
-    <section aria-label="Client request with highlights" className="paper flex min-h-0 flex-col overflow-clip lg:sticky lg:top-[72px] lg:max-h-[calc(100vh-168px)]">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-rule-2 px-5 py-3">
-        <h2 className="text-[13px] font-semibold text-ink">Client request</h2>
-        <div className="flex items-center gap-3 text-[11.5px] text-ink-2">
+    <section data-tour="request" aria-label="Client request with highlights" className="paper flex min-h-0 flex-col overflow-clip">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-rule-2 px-6 py-3.5">
+        <h2 className="text-[14px] font-semibold text-ink">{t("clientRequest")}</h2>
+        <div className="flex items-center gap-3.5 text-[12px] text-ink-2">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-4 rounded-[2px] bg-mint" /> Confirmed
+            <span className="h-2.5 w-4 rounded-[3px]" style={{ background: "var(--mark-confirmed-strong)" }} /> {t("legendConfirmed")}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-4 rounded-[2px] bg-amber" /> Unclear
+            <span className="h-2.5 w-4 rounded-[3px]" style={{ background: "var(--mark-unclear-strong)" }} /> {t("legendUnclear")}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="underline decoration-wavy decoration-[#c98a00] underline-offset-2">vague</span> word
+            <span className="underline decoration-wavy underline-offset-2" style={{ textDecorationColor: "var(--mark-wave)" }}>
+              ~~~
+            </span>{" "}
+            {t("legendVague")}
           </span>
         </div>
       </header>
 
       {analysis.speakers.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 border-b border-rule-2 bg-desk/50 px-5 py-2 text-[12.5px] text-ink-2">
-          <span>Chat detected. Only the client&apos;s lines count as evidence. The client is</span>
+          <span>{t("chatDetected")}</span>
           {analysis.speakers.map((sp) => (
             <button
               key={sp.name}
               onClick={() => sp.name !== analysis.clientSpeaker && onChangeClient(sp.name)}
-              className={`rounded-[6px] px-2 py-0.5 font-medium transition-colors ${sp.name === analysis.clientSpeaker ? "bg-ink text-white" : "bg-paper text-ink-2 ring-1 ring-rule hover:bg-white"}`}
+              className={`rounded-[7px] px-2.5 py-0.5 font-medium transition-colors ${sp.name === analysis.clientSpeaker ? "bg-ink text-on-ink" : "bg-paper text-ink-2 ring-1 ring-rule hover:bg-paper-warm"}`}
               aria-pressed={sp.name === analysis.clientSpeaker}
             >
               {sp.name}
@@ -123,8 +128,8 @@ export function RequestPane({
         </div>
       )}
 
-      <div className="scroll-thin min-h-0 flex-1 px-6 py-5 sm:px-8 sm:py-7 lg:overflow-y-auto">
-        <p className="font-serif text-[17.5px] leading-[1.8] whitespace-pre-wrap text-ink [font-variation-settings:'opsz'_18]" key={runKey}>
+      <div className="scroll-thin min-h-0 flex-1 px-6 py-6 sm:px-9 sm:py-8 lg:max-h-[52vh] lg:overflow-y-auto">
+        <p className="font-serif text-[18px] leading-[1.85] whitespace-pre-wrap text-ink [font-variation-settings:'opsz'_18]" key={runKey}>
           {spans.map((sp) => {
             const chunk = text.slice(sp.start, sp.end);
             if (!sp.client) {
@@ -140,7 +145,7 @@ export function RequestPane({
                 <span key={sp.start}>
                   {parts.map((p, i) =>
                     /^\n*Client reply\n$/.test(p) ? (
-                      <span key={i} className="mt-5 mb-1 block border-t border-dashed border-rule pt-3 font-sans text-[12px] font-semibold text-ink-3">
+                      <span key={i} className="mt-6 mb-1 block border-t border-dashed border-rule pt-3 font-sans text-[12.5px] font-semibold text-ink-3">
                         Client reply
                       </span>
                     ) : (
@@ -167,6 +172,7 @@ export function RequestPane({
                   for (const i of sp.items) if (!refs.current.has(i.id)) refs.current.set(i.id, el);
                 }}
                 className={cls.join(" ")}
+                data-items={sp.items.map((i) => i.id).join(" ")}
                 style={{ animationDelay: `${delay}ms` }}
                 role="button"
                 tabIndex={0}

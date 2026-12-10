@@ -109,6 +109,8 @@ export interface Question {
   slot: SlotId;
   priority: Priority;
   text: string;
+  /** The same question in Hinglish, for clients who write that way. */
+  hinglish: string;
   why: string;
 }
 

@@ -101,7 +101,7 @@ export function Chip({ children, tone = "slate", title }: { children: React.Reac
     amber: "bg-amber-2 text-amber-ink ring-1 ring-inset ring-amber-ink/15",
     rose: "bg-rose-2 text-rose ring-1 ring-inset ring-rose/15",
     teal: "bg-mint-2 text-teal ring-1 ring-inset ring-teal/15",
-    ink: "bg-ink text-white",
+    ink: "bg-ink text-on-ink",
   } as const;
   return (
     <span title={title} className={`inline-flex items-center gap-1 rounded-[5px] px-1.5 py-[1px] text-[11.5px] font-medium leading-5 ${tones[tone]}`}>
@@ -129,4 +129,16 @@ export async function copyText(text: string): Promise<boolean> {
       return false;
     }
   }
+}
+
+export function Toast({ message }: { message: string | null }) {
+  return (
+    <div className="no-print pointer-events-none fixed inset-x-0 bottom-24 z-[70] flex justify-center px-4" aria-live="polite">
+      {message && (
+        <div key={message} className="paper animate-[toast_2.4s_ease_both] px-4 py-2.5 text-[14px] font-medium text-ink shadow-lg">
+          {message}
+        </div>
+      )}
+    </div>
+  );
 }

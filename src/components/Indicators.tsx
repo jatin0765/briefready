@@ -3,6 +3,7 @@
 import { animate, AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import type { Review } from "@/lib/types";
+import { usePrefs } from "./prefs";
 
 /** Counts up from the previous value to the new one. */
 export function CountUp({ value, suffix = "" }: { value: number; suffix?: string }) {
@@ -33,53 +34,48 @@ export function CountUp({ value, suffix = "" }: { value: number; suffix?: string
 }
 
 export function Coverage({ review }: { review: Review }) {
+  const { t } = usePrefs();
   const { percent, confirmed, applicable } = review.coverage;
   return (
-    <div className="min-w-[150px]">
+    <div className="min-w-[170px]">
       <div className="flex items-baseline gap-2">
-        <span className="font-serif text-[28px] leading-none font-semibold text-ink">
+        <span className="font-serif text-[34px] leading-none font-semibold text-ink">
           <CountUp value={percent} suffix="%" />
         </span>
-        <span className="text-[12.5px] text-ink-3">coverage</span>
+        <span className="text-[13px] text-ink-3">{t("coverage")}</span>
       </div>
-      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-rule-2" aria-hidden>
-        <motion.div
-          className="h-full rounded-full bg-teal"
-          initial={{ width: 0 }}
-          animate={{ width: `${percent}%` }}
-          transition={{ type: "spring", stiffness: 120, damping: 22, delay: 0.25 }}
-        />
+      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-rule-2" aria-hidden>
+        <motion.div className="h-full rounded-full bg-teal" initial={{ width: 0 }} animate={{ width: `${percent}%` }} transition={{ type: "spring", stiffness: 120, damping: 22, delay: 0.25 }} />
       </div>
-      <div className="mt-1 text-[12px] text-ink-3">
-        {confirmed} of {applicable} decisions confirmed
+      <div className="mt-1.5 text-[12.5px] text-ink-3">
+        {confirmed} {t("of")} {applicable} {t("decisionsConfirmed")}
       </div>
     </div>
   );
 }
 
 export function Readiness({ review, compact = false }: { review: Review; compact?: boolean }) {
+  const { t } = usePrefs();
   const { ready, openP1, conflicts } = review.readiness;
   const detail = ready
-    ? "All must-have decisions confirmed"
-    : [openP1.length ? `${openP1.length} must-have decision${openP1.length === 1 ? "" : "s"} open` : null, conflicts ? `${conflicts} conflict${conflicts === 1 ? "" : "s"}` : null]
+    ? t("allMustHave")
+    : [openP1.length ? `${openP1.length} ${openP1.length === 1 ? t("mustHaveOpen1") : t("mustHaveOpen")}` : null, conflicts ? `${conflicts} ${conflicts === 1 ? t("conflict1") : t("conflicts")}` : null]
         .filter(Boolean)
         .join(", ");
   return (
     <motion.div
       layout
       transition={{ type: "spring", stiffness: 300, damping: 30 }}
-      className={`flex items-center gap-2.5 rounded-[9px] border px-3 py-2 ${ready ? "border-teal/30 bg-mint-2" : "border-rose/25 bg-rose-2"}`}
+      className={`flex items-center gap-3 rounded-[12px] border px-3.5 py-2.5 ${ready ? "glow-once border-teal/30 bg-mint-2" : "border-rose/25 bg-rose-2"}`}
       aria-live="polite"
+      key={ready ? "ready" : "blocked"}
     >
-      <motion.span
-        layout
-        className={`grid size-6 shrink-0 place-items-center rounded-full text-white ${ready ? "bg-teal" : "bg-rose"}`}
-      >
+      <motion.span layout className={`grid size-7 shrink-0 place-items-center rounded-full text-on-ink ${ready ? "bg-teal" : "bg-rose"}`}>
         <AnimatePresence mode="wait" initial={false}>
           <motion.svg
             key={ready ? "ok" : "no"}
-            width="12"
-            height="12"
+            width="13"
+            height="13"
             viewBox="0 0 16 16"
             initial={{ scale: 0.3, opacity: 0, rotate: -40 }}
             animate={{ scale: 1, opacity: 1, rotate: 0 }}
@@ -96,7 +92,7 @@ export function Readiness({ review, compact = false }: { review: Review; compact
         </AnimatePresence>
       </motion.span>
       <div className="min-w-0 leading-tight">
-        <div className="text-[11.5px] text-ink-3">Quote readiness</div>
+        <div className="text-[12px] text-ink-3">{t("quoteReadiness")}</div>
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={ready ? "r" : "b"}
@@ -104,10 +100,10 @@ export function Readiness({ review, compact = false }: { review: Review; compact
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: -6, opacity: 0 }}
             transition={{ duration: 0.22 }}
-            className={`text-[14px] font-semibold ${ready ? "text-teal" : "text-rose"}`}
+            className={`text-[15px] font-semibold ${ready ? "text-teal" : "text-rose"}`}
           >
-            {ready ? "Ready for human review" : "Blocked"}
-            {!compact && <span className="ml-1.5 text-[12.5px] font-normal text-ink-2">{detail}</span>}
+            {ready ? t("ready") : t("blocked")}
+            {!compact && <span className="ml-1.5 text-[13px] font-normal text-ink-2">{detail}</span>}
           </motion.div>
         </AnimatePresence>
       </div>

@@ -2,20 +2,19 @@
 
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import { SLOT_BY_ID } from "@/lib/slots";
 import { itemState, type ItemTag } from "@/lib/status";
 import type { Item, Review, SlotId, SlotState, VagueHit } from "@/lib/types";
+import { usePrefs } from "./prefs";
 import { Chip, IconCheck, IconPen, StatusIcon } from "./ui";
 
-const TAG_LABEL: Record<ItemTag, { text: string; tone: "amber" | "rose" | "slate" | "teal" }> = {
-  check: { text: "Check", tone: "amber" },
-  optional: { text: "Optional", tone: "slate" },
-  vague: { text: "Vague", tone: "amber" },
-  year: { text: "No year", tone: "amber" },
-  excluded: { text: "Excluded", tone: "rose" },
+const TAG_TONE: Record<ItemTag, "amber" | "rose" | "slate" | "teal"> = {
+  check: "amber",
+  optional: "slate",
+  vague: "amber",
+  year: "amber",
+  excluded: "rose",
 };
-
-const SOURCE_LABEL: Record<Item["source"], string> = { model: "AI + verified quote", rules: "Rule check", user: "Added by you" };
+const TAG_TEXT: Record<ItemTag, string> = { check: "Check", optional: "Optional", vague: "Vague", year: "No year", excluded: "Excluded" };
 
 const spring = { type: "spring" as const, stiffness: 320, damping: 32 };
 
@@ -46,6 +45,7 @@ function ItemRow({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const { t } = usePrefs();
   const st = itemState(item, vague);
   const [draft, setDraft] = useState(item.statement);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -62,22 +62,23 @@ function ItemRow({
   }, [editing, item.statement]);
 
   useEffect(() => {
-    if (selected) rowRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+    if (selected) rowRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [selected]);
 
   return (
     <motion.li
       ref={rowRef}
+      data-row={item.id}
       layout="position"
       layoutId={`item-${item.id}`}
       transition={spring}
       onMouseEnter={() => onHover(true)}
       onMouseLeave={() => onHover(false)}
-      className={`group relative rounded-[8px] px-3 py-2.5 transition-colors ${selected ? "bg-white ring-2 ring-ink" : "hover:bg-white"}`}
+      className={`group relative rounded-[10px] px-3 py-3 transition-colors ${selected ? "bg-paper-warm ring-2 ring-ink" : "hover:bg-paper-warm"}`}
     >
-      <div className="flex items-start gap-2.5">
+      <div className="flex items-start gap-3">
         <span className="mt-[3px]">
-          <StatusIcon status={st.status} size={16} />
+          <StatusIcon status={st.status} size={18} />
         </span>
         <div className="min-w-0 flex-1">
           {editing ? (
@@ -99,55 +100,47 @@ function ItemRow({
                   }
                   if (e.key === "Escape") onCancel();
                 }}
-                className="w-full resize-none rounded-[6px] border border-ink/30 bg-white px-2 py-1 text-[14px] leading-snug text-ink outline-none focus:border-ink"
+                className="w-full resize-none rounded-[8px] border border-ink/30 bg-paper-warm px-2.5 py-1.5 text-[15px] leading-snug text-ink outline-none focus:border-ink"
                 aria-label="Edit requirement"
               />
-              <div className="mt-1.5 flex gap-2">
-                <button type="submit" className="rounded-[6px] bg-ink px-2.5 py-1 text-[12px] font-semibold text-white">
-                  Save
+              <div className="mt-2 flex gap-2">
+                <button type="submit" className="rounded-[7px] bg-ink px-3 py-1 text-[12.5px] font-semibold text-on-ink">
+                  {t("save")}
                 </button>
-                <button type="button" onClick={onCancel} className="rounded-[6px] px-2 py-1 text-[12px] text-ink-2 hover:bg-slate">
-                  Cancel
+                <button type="button" onClick={onCancel} className="rounded-[7px] px-2.5 py-1 text-[12.5px] text-ink-2 hover:bg-slate">
+                  {t("cancel")}
                 </button>
               </div>
             </form>
           ) : (
             <button onClick={onSelect} className="block w-full text-left">
-              <span className={`text-[14px] leading-snug font-medium ${item.polarity === "exclude" ? "text-rose" : "text-ink"}`}>{item.statement}</span>
-              <span className="mt-1 block font-serif text-[13.5px] leading-snug text-ink-2 italic">“{item.quote}”</span>
+              <span className={`text-[15px] leading-snug font-medium ${item.polarity === "exclude" ? "text-rose" : "text-ink"}`}>{item.statement}</span>
+              <span className="mt-1 block font-serif text-[14.5px] leading-snug text-ink-2 italic">“{item.quote}”</span>
             </button>
           )}
           {!editing && (
-            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-              {st.tags.map((t) => (
-                <Chip key={t} tone={TAG_LABEL[t].tone}>
-                  {t === "vague" && st.vague[0] ? `Vague: “${st.vague[0].term}”` : TAG_LABEL[t].text}
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              {st.tags.map((tg) => (
+                <Chip key={tg} tone={TAG_TONE[tg]}>
+                  {tg === "vague" && st.vague[0] ? `Vague: “${st.vague[0].term}”` : TAG_TEXT[tg]}
                 </Chip>
               ))}
-              {item.checks[0] && st.status === "unclear" && !slotConfirmed && <span className="text-[11.5px] text-amber-ink">{item.checks[0]}</span>}
-              {item.edited && <Chip tone="slate">Edited</Chip>}
-              {item.userConfirmed && <Chip tone="teal">Confirmed by you</Chip>}
-              {slotConfirmed && st.status === "unclear" && (
-                <Chip tone="teal" title="A later, clearer statement settles this decision">
-                  Settled later in the text
-                </Chip>
-              )}
-              {showSource && <span className="text-[11px] text-ink-3">{SOURCE_LABEL[item.source]}</span>}
+              {item.checks[0] && st.status === "unclear" && !slotConfirmed && <span className="text-[12px] text-amber-ink">{item.checks[0]}</span>}
+              {item.edited && <Chip tone="slate">{t("edited")}</Chip>}
+              {item.userConfirmed && <Chip tone="teal">{t("confirmedByYou")}</Chip>}
+              {slotConfirmed && st.status === "unclear" && <Chip tone="teal">{t("settledLater")}</Chip>}
+              {showSource && <span className="text-[11.5px] text-ink-3">{item.source === "model" ? t("srcModel") : t("srcRules")}</span>}
             </div>
           )}
         </div>
         {!editing && (
           <div className="flex shrink-0 items-center gap-0.5 opacity-100 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
             {st.status === "unclear" && (
-              <button
-                onClick={onConfirm}
-                title="Mark as confirmed after checking with the client"
-                className="inline-flex items-center gap-1 rounded-[6px] px-1.5 py-1 text-[11.5px] font-medium text-teal hover:bg-mint-2"
-              >
-                <IconCheck size={12} /> Confirm
+              <button onClick={onConfirm} title="Mark as confirmed after checking with the client" className="inline-flex items-center gap-1 rounded-[7px] px-2 py-1 text-[12px] font-medium text-teal hover:bg-mint-2">
+                <IconCheck size={12} /> {t("confirm")}
               </button>
             )}
-            <button onClick={onEdit} title="Edit (E)" aria-label="Edit requirement" className="rounded-[6px] p-1.5 text-ink-2 hover:bg-slate">
+            <button onClick={onEdit} title={`${t("edit")} (E)`} aria-label={t("edit")} className="rounded-[7px] p-1.5 text-ink-2 hover:bg-slate">
               <IconPen />
             </button>
           </div>
@@ -158,12 +151,13 @@ function ItemRow({
 }
 
 function NaControl({ onSet }: { onSet: (reason: string) => void }) {
+  const { t } = usePrefs();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   if (!open) {
     return (
-      <button onClick={() => setOpen(true)} className="rounded-[6px] px-2 py-1 text-[11.5px] font-medium text-ink-2 hover:bg-slate">
-        Not needed
+      <button onClick={() => setOpen(true)} className="rounded-[7px] px-2 py-1 text-[12px] font-medium text-ink-3 hover:bg-slate hover:text-ink">
+        {t("notNeeded")}
       </button>
     );
   }
@@ -175,8 +169,8 @@ function NaControl({ onSet }: { onSet: (reason: string) => void }) {
         if (reason.trim()) onSet(reason.trim());
       }}
     >
-      {["Client said it is not needed", "Handled outside this project"].map((r) => (
-        <button key={r} type="button" onClick={() => onSet(r)} className="rounded-[6px] bg-slate px-2 py-1 text-[11.5px] text-ink-2 hover:bg-rule-2">
+      {[t("naReason1"), t("naReason2")].map((r) => (
+        <button key={r} type="button" onClick={() => onSet(r)} className="rounded-[7px] bg-slate px-2 py-1 text-[12px] text-ink-2 hover:bg-rule-2">
           {r}
         </button>
       ))}
@@ -184,55 +178,45 @@ function NaControl({ onSet }: { onSet: (reason: string) => void }) {
         autoFocus
         value={reason}
         onChange={(e) => setReason(e.target.value)}
-        placeholder="Or type a reason"
-        className="min-w-[140px] flex-1 rounded-[6px] border border-rule bg-white px-2 py-1 text-[12px] outline-none focus:border-ink"
-        aria-label="Reason it is not applicable"
+        placeholder={t("typeReason")}
+        className="min-w-[140px] flex-1 rounded-[7px] border border-rule bg-paper-warm px-2 py-1 text-[12.5px] outline-none focus:border-ink"
+        aria-label={t("typeReason")}
       />
-      <button type="submit" className="rounded-[6px] bg-ink px-2 py-1 text-[11.5px] font-semibold text-white">
-        Save
+      <button type="submit" className="rounded-[7px] bg-ink px-2.5 py-1 text-[12px] font-semibold text-on-ink">
+        {t("save")}
       </button>
-      <button type="button" onClick={() => setOpen(false)} className="px-1 text-[11.5px] text-ink-3">
-        Cancel
+      <button type="button" onClick={() => setOpen(false)} className="px-1 text-[12px] text-ink-3">
+        {t("cancel")}
       </button>
     </form>
   );
 }
 
-function SlotBlock({
-  slot,
-  vague,
-  activeSlot,
-  props,
-}: {
-  slot: SlotState;
-  vague: VagueHit[];
-  activeSlot: SlotId | null;
-  props: PaneProps;
-}) {
+function SlotBlock({ slot, vague, activeSlot, props, qlang }: { slot: SlotState; vague: VagueHit[]; activeSlot: SlotId | null; props: PaneProps; qlang: string }) {
+  const { t, slotLabel, slotNeeds } = usePrefs();
   const ref = useRef<HTMLDivElement>(null);
   const active = activeSlot === slot.id;
   useEffect(() => {
     if (active) ref.current?.scrollIntoView({ block: "start", behavior: "smooth" });
   }, [active]);
-  const def = SLOT_BY_ID[slot.id];
   return (
     <motion.div
       ref={ref}
       layout="position"
       layoutId={`slot-${slot.id}`}
       transition={spring}
-      className={`scroll-mt-28 rounded-[10px] border px-2 pt-2.5 pb-1.5 transition-colors ${active ? "border-rule bg-white/70" : "border-transparent"}`}
+      className={`scroll-mt-32 rounded-[12px] border px-2 pt-3 pb-2 transition-colors ${active ? "border-rule bg-paper-warm/70" : "border-transparent"}`}
       id={`slot-${slot.id}`}
     >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1">
-        <h4 className="text-[13px] font-semibold text-ink">{slot.label}</h4>
-        {slot.priority === 1 && <span className="text-[11px] text-ink-3">must-have</span>}
+        <h4 className="text-[14px] font-semibold text-ink">{slotLabel(slot.id)}</h4>
+        {slot.priority === 1 && <span className="rounded-[5px] bg-slate px-1.5 text-[11px] font-medium text-ink-3">{t("mustHave")}</span>}
         {slot.tags.includes("conflict") && <Chip tone="rose">Conflict</Chip>}
-        {slot.status === "na" && slot.naReason && <span className="text-[12px] text-ink-3">· {slot.naReason}</span>}
+        {slot.status === "na" && slot.naReason && <span className="text-[12.5px] text-ink-3">{slot.naReason}</span>}
         <span className="ml-auto flex items-center">
           {slot.status === "na" ? (
-            <button onClick={() => props.onClearNa(slot.id)} className="rounded-[6px] px-2 py-1 text-[11.5px] font-medium text-ink-2 hover:bg-slate">
-              Undo
+            <button onClick={() => props.onClearNa(slot.id)} className="rounded-[7px] px-2 py-1 text-[12px] font-medium text-ink-2 hover:bg-slate">
+              {t("undo")}
             </button>
           ) : slot.status !== "confirmed" ? (
             <NaControl onSet={(r) => props.onSetNa(slot.id, r)} />
@@ -240,16 +224,18 @@ function SlotBlock({
         </span>
       </div>
       {slot.status !== "confirmed" && slot.status !== "na" && (
-        <div className="px-1 pt-1 text-[12.5px] leading-snug">
+        <div className="px-1 pt-1 text-[13px] leading-snug">
           {slot.status === "missing" ? (
-            <span className="text-ink-3">Not mentioned. Needed: {def.needs.charAt(0).toLowerCase() + def.needs.slice(1)}.</span>
+            <span className="text-ink-3">
+              {t("notMentioned")} {slotNeeds(slot.id).charAt(0).toLowerCase() + slotNeeds(slot.id).slice(1)}.
+            </span>
           ) : (
             <span className="text-amber-ink">{slot.reasons.join(" · ")}</span>
           )}
         </div>
       )}
       {slot.items.length > 0 && slot.status !== "na" && (
-        <ul className="mt-1">
+        <ul className="mt-1.5 space-y-0.5">
           {slot.items.map((it) => (
             <ItemRow
               key={it.id}
@@ -262,7 +248,7 @@ function SlotBlock({
               onSelect={() => props.onSelect(props.selected === it.id ? null : it.id)}
               onHover={(on) => props.onHover(on ? it.id : null)}
               onEdit={() => props.onEdit(it.id)}
-              onSave={(t) => props.onSave(it.id, t)}
+              onSave={(tx) => props.onSave(it.id, tx)}
               onConfirm={() => props.onConfirm(it.id)}
               onCancel={() => props.onEdit(null)}
             />
@@ -270,16 +256,16 @@ function SlotBlock({
         </ul>
       )}
       {slot.question && slot.status !== "na" && (
-        <div className="mx-1 mt-1 mb-1 rounded-[6px] bg-desk/70 px-2.5 py-1.5 text-[12.5px] leading-snug text-ink-2">
-          <span className="font-medium text-ink">Ask: </span>
-          {slot.question.text}
+        <div className="mx-1 mt-1.5 mb-1 rounded-[8px] bg-desk/80 px-3 py-2 text-[13px] leading-snug text-ink-2">
+          <span className="font-semibold text-ink">{t("ask")} </span>
+          {qlang === "hinglish" ? slot.question.hinglish : slot.question.text}
         </div>
       )}
     </motion.div>
   );
 }
 
-interface PaneProps {
+export interface PaneProps {
   review: Review;
   mode: "model" | "rules";
   vague: VagueHit[];
@@ -295,42 +281,44 @@ interface PaneProps {
   onClearNa: (slot: SlotId) => void;
 }
 
-const GROUPS = [
-  { status: "confirmed", title: "Confirmed", note: "Backed by the client's own words" },
-  { status: "unclear", title: "Unclear", note: "Said, but vague, conflicting or incomplete" },
-  { status: "missing", title: "Missing", note: "Not mentioned at all" },
-  { status: "na", title: "Not applicable", note: "Marked by you, with a reason" },
-] as const;
-
 export function RequirementsPane(props: PaneProps) {
   const { review } = props;
+  const { t, statusLabel, qlang } = usePrefs();
+  const groups = [
+    { status: "confirmed", note: t("confirmedNote") },
+    { status: "unclear", note: t("unclearNote") },
+    { status: "missing", note: t("missingNote") },
+    { status: "na", note: t("naNote") },
+  ] as const;
   return (
     <section aria-label="Requirements by status" className="paper flex min-h-0 flex-col overflow-clip">
-      <header className="flex items-center justify-between border-b border-rule-2 px-5 py-3">
-        <h2 className="text-[13px] font-semibold text-ink">Requirements</h2>
-        <span className="hidden text-[11.5px] text-ink-3 sm:block">J / K to move · E to edit</span>
+      <header className="flex items-center justify-between border-b border-rule-2 px-6 py-3.5">
+        <h2 className="text-[14px] font-semibold text-ink">{t("requirements")}</h2>
+        <span className="hidden text-[12px] text-ink-3 sm:block">{t("keys")}</span>
       </header>
       <div className="px-3 py-3">
         <LayoutGroup>
-          {GROUPS.map((g) => {
+          {groups.map((g) => {
             const slots = review.slots.filter((s) => s.status === g.status);
             if (slots.length === 0 && g.status === "na") return null;
             return (
-              <motion.section layout="position" transition={spring} key={g.status} className="mb-4 last:mb-1">
-                <div className="sticky top-14 z-10 -mx-3 flex items-baseline gap-2 bg-paper/95 px-5 py-2 backdrop-blur-[2px]">
-                  <StatusIcon status={g.status} size={18} />
-                  <h3 className="text-[15px] font-semibold text-ink">
-                    {g.title} <span className="font-normal text-ink-3 tabular-nums">({slots.length})</span>
+              <motion.section layout="position" transition={spring} key={g.status} className="mb-5 last:mb-1">
+                <div className="sticky top-16 z-10 -mx-3 flex items-baseline gap-2.5 border-b border-rule-2/70 bg-paper/95 px-6 py-2.5 backdrop-blur-[3px]">
+                  <span className="self-center">
+                    <StatusIcon status={g.status} size={20} />
+                  </span>
+                  <h3 className="text-[16px] font-semibold text-ink">
+                    {statusLabel(g.status)} <span className="font-normal text-ink-3 tabular-nums">({slots.length})</span>
                   </h3>
-                  <span className="hidden text-[12px] text-ink-3 md:inline">{g.note}</span>
+                  <span className="hidden text-[12.5px] text-ink-3 md:inline">{g.note}</span>
                 </div>
                 <AnimatePresence initial={false}>
                   {slots.length === 0 ? (
-                    <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="px-3 py-2 text-[12.5px] text-ink-3">
-                      {g.status === "confirmed" ? "Nothing is confirmed yet. The questions below will fix that." : "None."}
+                    <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="px-3 py-2.5 text-[13px] text-ink-3">
+                      {g.status === "confirmed" ? t("nothingConfirmed") : t("none")}
                     </motion.p>
                   ) : (
-                    slots.map((s) => <SlotBlock key={s.id} slot={s} vague={props.vague} activeSlot={props.activeSlot} props={props} />)
+                    slots.map((s) => <SlotBlock key={s.id} slot={s} vague={props.vague} activeSlot={props.activeSlot} props={props} qlang={qlang} />)
                   )}
                 </AnimatePresence>
               </motion.section>

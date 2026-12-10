@@ -1,50 +1,61 @@
 "use client";
 
 import { AnimatePresence, LayoutGroup, motion, MotionConfig } from "motion/react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { composeBrief } from "@/lib/brief";
 import { SAMPLES } from "@/lib/samples";
 import { computeReview } from "@/lib/status";
-import type { Analysis, Item, Overrides, SlotId } from "@/lib/types";
+import type { Analysis, Item, Overrides, Review, SlotId } from "@/lib/types";
 import { BriefScreen } from "./BriefScreen";
+import { Connector } from "./Connector";
+import { Header, type Stage } from "./Header";
 import { Coverage, Readiness } from "./Indicators";
 import { Loading } from "./Loading";
 import { PasteScreen } from "./PasteScreen";
+import { PrefsProvider, usePrefs } from "./prefs";
 import { RequestPane } from "./RequestPane";
 import { RequirementsPane } from "./RequirementsPane";
 import { SlotStrip } from "./SlotStrip";
-import { Chip, IconBack, IconSpark } from "./ui";
-
-type Stage = "paste" | "loading" | "review" | "brief";
+import { Tour } from "./Tour";
+import { Chip, IconBack, IconSpark, Toast } from "./ui";
 
 const STORE_KEY = "briefready:v1";
+const TOUR_KEY = "briefready:toured";
 const REPLY_MARK = "\n\nClient reply\n";
-const REPO_URL = process.env.NEXT_PUBLIC_REPO_URL || "";
-const PDF_URL = process.env.NEXT_PUBLIC_PDF_URL || "";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-function Wordmark() {
+function QuestionsPreview({ review, onOpen }: { review: Review; onOpen: () => void }) {
+  const { t, qlang } = usePrefs();
+  const qs = review.questions;
   return (
-    <span className="inline-flex items-center gap-2">
-      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden>
-        <rect x="3" y="2.5" width="16" height="19" rx="2.5" fill="#fbfbf9" stroke="#13213c" strokeWidth="1.6" />
-        <rect x="6" y="7" width="9" height="2.6" rx="1" fill="#cdefe0" />
-        <rect x="6" y="11.4" width="6" height="2.6" rx="1" fill="#fde7b0" />
-        <path d="M6.5 17h7" stroke="#13213c" strokeWidth="1.4" strokeLinecap="round" />
-      </svg>
-      <span className="font-serif text-[19px] font-semibold tracking-[-0.01em] text-ink">BriefReady</span>
-    </span>
+    <section className="paper overflow-hidden" aria-label={t("questionsToSend")}>
+      <header className="flex items-center justify-between border-b border-rule-2 px-6 py-3.5">
+        <h2 className="text-[14px] font-semibold text-ink">
+          {t("questionsToSend")} <span className="font-normal text-ink-3">({qs.length})</span>
+        </h2>
+        <span className="text-[12px] text-ink-3">{t("openQuestionsPreview")}</span>
+      </header>
+      <ol className="space-y-2.5 px-6 py-4">
+        {qs.length === 0 && <li className="text-[13.5px] text-ink-3">{t("noOpen")}</li>}
+        {qs.map((q, i) => (
+          <motion.li key={q.id} layout initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.5 + i * 0.05 }} className="flex gap-3 text-[14px] leading-snug text-ink-2">
+            <span className="w-4 shrink-0 text-right font-serif font-semibold text-ink-3 tabular-nums">{i + 1}</span>
+            <span>{qlang === "hinglish" ? q.hinglish : q.text}</span>
+          </motion.li>
+        ))}
+      </ol>
+      <div className="border-t border-rule-2 bg-desk/40 px-5 py-3">
+        <button onClick={onOpen} className="text-[13.5px] font-semibold text-teal hover:underline">
+          {t("seeBrief")}
+        </button>
+      </div>
+    </section>
   );
 }
 
-const STEPS: { id: Stage; label: string }[] = [
-  { id: "paste", label: "Paste" },
-  { id: "review", label: "Review" },
-  { id: "brief", label: "Brief and questions" },
-];
-
-export function App() {
+function AppInner() {
+  const { t, scale } = usePrefs();
   const [stage, setStage] = useState<Stage>("paste");
   const [text, setText] = useState("");
   const [baseText, setBaseText] = useState("");
@@ -61,8 +72,20 @@ export function App() {
   const [loadingText, setLoadingText] = useState("");
   const [restored, setRestored] = useState(false);
   const [showRejected, setShowRejected] = useState(false);
+  const [tab, setTab] = useState<"request" | "requirements" | "questions">("request");
+  const [tourOpen, setTourOpen] = useState(false);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [changed, setChanged] = useState<Set<SlotId>>(new Set());
+  const [diffCount, setDiffCount] = useState(0);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Restore the last session in this browser (per viewer, best effort).
+  const toast = useCallback((m: string) => {
+    setToastMsg(null);
+    requestAnimationFrame(() => setToastMsg(m));
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToastMsg(null), 2400);
+  }, []);
+
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORE_KEY);
@@ -97,12 +120,36 @@ export function App() {
   const review = useMemo(() => (analysis ? computeReview(items, analysis.vague, overrides) : null), [analysis, items, overrides]);
   const brief = useMemo(() => (analysis && review ? composeBrief(items, analysis.vague, review) : null), [analysis, items, review]);
 
+  // First review in this browser: show the three-step guide once.
+  useEffect(() => {
+    if (stage !== "review") return;
+    try {
+      if (!localStorage.getItem(TOUR_KEY)) {
+        const timer = setTimeout(() => setTourOpen(true), 1800);
+        return () => clearTimeout(timer);
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [stage]);
+
+  const closeTour = useCallback(() => {
+    setTourOpen(false);
+    try {
+      localStorage.setItem(TOUR_KEY, "1");
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
   const run = useCallback(
     async (full: string, opts: { clientSpeaker?: string | null; keepEdits?: boolean; fromStage?: Stage } = {}) => {
       setError(null);
       setLoadingText(full);
       const back = opts.fromStage ?? "paste";
+      const before = review ? new Map(review.slots.map((s) => [s.id, s.status])) : null;
       setStage("loading");
+      window.scrollTo({ top: 0, behavior: "smooth" });
       const t0 = Date.now();
       try {
         const res = await fetch("/api/analyze", {
@@ -113,10 +160,11 @@ export function App() {
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || "The review failed. Please try again.");
         const a = data as Analysis;
-        const left = 1500 - (Date.now() - t0);
+        const left = 1700 - (Date.now() - t0);
         if (left > 0) await wait(left);
 
         let next = a.items;
+        let nextOverrides = overrides;
         if (opts.keepEdits) {
           const prev = new Map(items.map((i) => [`${i.slot}:${i.start}:${i.end}`, i]));
           next = a.items.map((i) => {
@@ -124,8 +172,21 @@ export function App() {
             return p && (p.edited || p.userConfirmed) ? { ...i, statement: p.statement, edited: p.edited, userConfirmed: p.userConfirmed } : i;
           });
         } else {
-          setOverrides({ na: {} });
+          nextOverrides = { na: {} };
+          setOverrides(nextOverrides);
         }
+
+        if (opts.keepEdits && before) {
+          const after = computeReview(next, a.vague, nextOverrides);
+          const ch = new Set<SlotId>(after.slots.filter((s) => s.status === "confirmed" && before.get(s.id) !== "confirmed").map((s) => s.id));
+          setChanged(ch);
+          setDiffCount(ch.size);
+          setTimeout(() => setChanged(new Set()), 4000);
+        } else {
+          setChanged(new Set());
+          setDiffCount(0);
+        }
+
         setAnalysis(a);
         setItems(next);
         setSelected(null);
@@ -133,21 +194,21 @@ export function App() {
         setEditing(null);
         setActiveSlot(null);
         setShowRejected(false);
+        setTab("request");
         setRunKey((k) => k + 1);
         setStage("review");
-        window.scrollTo({ top: 0, behavior: "smooth" });
       } catch (e) {
         setError(e instanceof Error && e.message !== "Failed to fetch" ? e.message : "Could not reach the server. Check your connection and try again.");
         setStage(back);
       }
     },
-    [items],
+    [items, review, overrides],
   );
 
-  const startNew = (t: string) => {
-    setBaseText(t);
+  const startNew = (tx: string) => {
+    setBaseText(tx);
     setReply("");
-    void run(t);
+    void run(tx);
   };
 
   const addReply = (r: string) => {
@@ -158,16 +219,24 @@ export function App() {
     void run(full, { keepEdits: true, fromStage: "brief", clientSpeaker: analysis?.clientSpeaker });
   };
 
+  const resetAll = () => {
+    setText("");
+    setBaseText("");
+    setReply("");
+    setAnalysis(null);
+    setItems([]);
+    setStage("paste");
+    window.scrollTo({ top: 0 });
+  };
+
   // Keyboard: J / K move between requirements, E edits the selected one.
   useEffect(() => {
     if (stage !== "review" || !review) return;
     const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement;
-      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      const el = e.target as HTMLElement;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const order = review.slots.flatMap((s) => (s.status === "na" ? [] : s.items.map((i) => i.id)));
-      const sorted = ["confirmed", "unclear", "missing"].flatMap((st) => review.slots.filter((s) => s.status === st).flatMap((s) => s.items.map((i) => i.id)));
-      const list = sorted.length ? sorted : order;
+      const list = ["confirmed", "unclear", "missing"].flatMap((st) => review.slots.filter((s) => s.status === st).flatMap((s) => s.items.map((i) => i.id)));
       if (!list.length) return;
       const idx = selected ? list.indexOf(selected) : -1;
       if (e.key === "j") {
@@ -189,61 +258,27 @@ export function App() {
   }, [stage, review, selected]);
 
   const sample = SAMPLES.find((s) => baseText.trim() === s.text.trim());
+  const selectItem = (id: string | null) => {
+    setSelected(id);
+    setActiveSlot(id ? items.find((i) => i.id === id)?.slot ?? null : null);
+  };
 
   return (
     <MotionConfig reducedMotion="user">
       <LayoutGroup>
         <div className="flex min-h-screen flex-col">
-          <header className="sticky top-0 z-30 border-b border-rule/70 bg-desk/85 backdrop-blur-md">
-            <div className="mx-auto flex h-14 w-full max-w-[1280px] items-center gap-4 px-5 sm:px-8">
-              <button
-                onClick={() => {
-                  setStage("paste");
-                }}
-                aria-label="BriefReady home"
-              >
-                <Wordmark />
-              </button>
-              <nav aria-label="Steps" className="ml-2 hidden items-center gap-1 md:flex">
-                {STEPS.map((s, i) => {
-                  const reachable = s.id === "paste" || !!analysis;
-                  const current = stage === s.id || (stage === "loading" && s.id === "review");
-                  return (
-                    <span key={s.id} className="flex items-center gap-1">
-                      {i > 0 && <span className="px-1 text-ink-3/60">/</span>}
-                      <button
-                        disabled={!reachable || stage === "loading"}
-                        onClick={() => setStage(s.id)}
-                        className={`rounded-[6px] px-2 py-1 text-[13px] transition-colors ${current ? "bg-paper font-semibold text-ink ring-1 ring-rule" : "text-ink-2 hover:text-ink disabled:text-ink-3/60"}`}
-                        aria-current={current ? "step" : undefined}
-                      >
-                        {s.label}
-                      </button>
-                    </span>
-                  );
-                })}
-              </nav>
-              <div className="ml-auto flex items-center gap-2">
-                {analysis && stage !== "paste" && (
-                  <button
-                    onClick={() => {
-                      setText("");
-                      setBaseText("");
-                      setReply("");
-                      setAnalysis(null);
-                      setItems([]);
-                      setStage("paste");
-                    }}
-                    className="h-9 rounded-[8px] px-3 text-[13px] font-medium text-ink-2 ring-1 ring-rule transition-colors hover:bg-paper hover:text-ink"
-                  >
-                    New request
-                  </button>
-                )}
-              </div>
-            </div>
-          </header>
+          <Header
+            stage={stage}
+            hasAnalysis={!!analysis}
+            onStage={(s) => {
+              setStage(s);
+              window.scrollTo({ top: 0 });
+            }}
+            onNew={resetAll}
+            onHelp={() => setTourOpen(true)}
+          />
 
-          <main className="flex-1">
+          <main className="flex-1" style={scale !== 1 ? { zoom: scale } : undefined}>
             <AnimatePresence mode="wait">
               {stage === "paste" && (
                 <motion.div key="paste" exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
@@ -257,68 +292,75 @@ export function App() {
               )}
               {stage === "review" && analysis && review && (
                 <motion.div key="review" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
-                  <div className="mx-auto w-full max-w-[1280px] px-5 pt-5 pb-28 sm:px-8">
-                    <div className="flex flex-wrap items-end gap-x-6 gap-y-4 lg:flex-nowrap">
+                  <div className="mx-auto w-full max-w-[1240px] px-5 pt-6 pb-32 sm:px-8">
+                    {/* Summary bar */}
+                    <div className="paper flex flex-wrap items-center gap-x-8 gap-y-4 px-6 py-5 lg:flex-nowrap">
                       <div className="mr-auto min-w-0 lg:flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h1 className="font-serif text-[28px] leading-tight font-semibold text-ink">Review</h1>
+                          <h1 className="font-serif text-[30px] leading-tight font-semibold text-ink">{t("reviewTitle")}</h1>
                           {analysis.mode === "model" ? (
                             <Chip tone="teal" title={`Model: ${analysis.model}`}>
-                              <IconSpark size={11} /> AI extraction, code-verified
+                              <IconSpark size={11} /> {t("modeModel")}
                             </Chip>
                           ) : (
-                            <Chip tone="slate" title="No AI model was used for this review">
-                              Rule check only
-                            </Chip>
+                            <Chip tone="slate">{t("modeRules")}</Chip>
                           )}
-                          {reply && <Chip tone="ink">Includes client reply</Chip>}
+                          {reply && <Chip tone="ink">{t("includesReply")}</Chip>}
+                          <AnimatePresence>
+                            {diffCount > 0 && (
+                              <motion.span initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ type: "spring", stiffness: 400, damping: 22, delay: 0.6 }}>
+                                <Chip tone="teal">
+                                  +{diffCount} {diffCount === 1 ? t("replyDiffA") : t("replyDiffB")}
+                                </Chip>
+                              </motion.span>
+                            )}
+                          </AnimatePresence>
                         </div>
-                        <p className="mt-1 text-[13.5px] text-ink-2">
-                          Click any highlight or requirement to see the link between the client&apos;s words and what was extracted.
-                        </p>
+                        <p className="mt-1 text-[14px] text-ink-2">{t("reviewHint")}</p>
                       </div>
                       <Coverage review={review} />
                       <Readiness review={review} />
                     </div>
 
-                    <div className="mt-5">
+                    <div className="mt-6">
                       <SlotStrip
                         review={review}
                         active={activeSlot}
+                        changed={changed}
                         onPick={(id) => {
                           setActiveSlot(id);
-                          const first = review.slots.find((s) => s.id === id)?.items[0];
-                          setSelected(first?.id ?? null);
+                          setTab("requirements");
+                          setSelected(review.slots.find((s) => s.id === id)?.items[0]?.id ?? null);
                         }}
                       />
                     </div>
 
                     {(analysis.notices.length > 0 || analysis.rejected.length > 0 || analysis.insufficient) && (
-                      <div className="mt-4 space-y-2">
+                      <div className="mt-5 space-y-2">
                         {analysis.notices.map((n) => (
-                          <div key={n} className="rounded-[8px] border border-rule bg-paper px-4 py-2 text-[13px] text-ink-2">
+                          <div key={n} className="rounded-[10px] border border-rule bg-paper px-4 py-2.5 text-[13.5px] text-ink-2">
                             {n}
                           </div>
                         ))}
                         {analysis.insufficient && (
-                          <div className="rounded-[8px] border border-amber-ink/20 bg-amber-2 px-4 py-3 text-[13.5px] text-ink">
-                            <div className="font-semibold">There is not enough detail to review yet.</div>
-                            <p className="mt-0.5 text-ink-2">Start by asking: what should the website do for your business, which pages or features do you need, and by when and for what budget?</p>
+                          <div className="rounded-[10px] border border-amber-ink/20 bg-amber-2 px-4 py-3 text-[14px] text-ink">
+                            <div className="font-semibold">{t("notEnough")}</div>
+                            <p className="mt-0.5 text-ink-2">{t("notEnoughAsk")}</p>
                           </div>
                         )}
                         {analysis.rejected.length > 0 && (
-                          <div className="rounded-[8px] border border-rule bg-paper px-4 py-2 text-[13px] text-ink-2">
+                          <div className="rounded-[10px] border border-rule bg-paper px-4 py-2.5 text-[13.5px] text-ink-2">
                             <button onClick={() => setShowRejected((v) => !v)} className="font-medium text-ink underline decoration-rule underline-offset-4">
-                              {analysis.rejected.length} AI suggestion{analysis.rejected.length === 1 ? " was" : "s were"} removed
+                              {analysis.rejected.length} {analysis.rejected.length === 1 ? t("removedA") : t("removedB")}
                             </button>{" "}
-                            because the quote is not in the client&apos;s own words.
+                            {t("removedWhy")}
                             {showRejected && (
                               <ul className="mt-2 space-y-1">
                                 {analysis.rejected.map((r, i) => (
-                                  <li key={i} className="text-[12.5px]">
+                                  <li key={i} className="text-[13px]">
                                     <span className="text-ink line-through decoration-rose/60">{r.statement}</span>{" "}
                                     <span className="text-ink-3">
-                                      · “{r.quote}” · {r.reason}
+                                      “{r.quote}”, {r.reason}
                                     </span>
                                   </li>
                                 ))}
@@ -329,116 +371,134 @@ export function App() {
                       </div>
                     )}
 
-                    <div className="mt-5 grid gap-5 lg:grid-cols-2 lg:items-start">
-                      <RequestPane
-                        analysis={analysis}
-                        items={items}
-                        selected={selected}
-                        hovered={hovered}
-                        onSelect={(id) => {
-                          setSelected(id);
-                          setActiveSlot(id ? items.find((i) => i.id === id)?.slot ?? null : null);
-                        }}
-                        onSelectSlot={(slot) => {
-                          setActiveSlot(slot);
-                          setSelected(null);
-                        }}
-                        onHover={setHovered}
-                        runKey={runKey}
-                        onChangeClient={(name) => void run(text, { clientSpeaker: name, fromStage: "review" })}
-                      />
-                      <RequirementsPane
-                        review={review}
-                        mode={analysis.mode}
-                        vague={analysis.vague}
-                        selected={selected}
-                        editing={editing}
-                        activeSlot={activeSlot}
-                        onSelect={(id) => {
-                          setSelected(id);
-                          setActiveSlot(id ? items.find((i) => i.id === id)?.slot ?? null : null);
-                        }}
-                        onHover={setHovered}
-                        onEdit={setEditing}
-                        onSave={(id, t) => {
-                          setItems((its) => its.map((i) => (i.id === id ? { ...i, statement: t, edited: true } : i)));
-                          setEditing(null);
-                        }}
-                        onConfirm={(id) => setItems((its) => its.map((i) => (i.id === id ? { ...i, userConfirmed: true } : i)))}
-                        onSetNa={(slot, reason) => setOverrides((o) => ({ na: { ...o.na, [slot]: reason } }))}
-                        onClearNa={(slot) =>
-                          setOverrides((o) => {
-                            const na = { ...o.na };
-                            delete na[slot];
-                            return { na };
-                          })
-                        }
-                      />
+                    {/* Mobile tabs */}
+                    <div className="sticky top-16 z-20 -mx-5 mt-5 border-b border-rule/70 bg-desk/90 px-5 py-2 backdrop-blur-md lg:hidden">
+                      <div className="grid grid-cols-3 rounded-[10px] bg-desk-2 p-1" role="tablist">
+                        {(["request", "requirements", "questions"] as const).map((k) => (
+                          <button
+                            key={k}
+                            role="tab"
+                            aria-selected={tab === k}
+                            onClick={() => setTab(k)}
+                            className={`relative h-9 rounded-[8px] text-[13.5px] font-medium ${tab === k ? "text-ink" : "text-ink-3"}`}
+                          >
+                            {tab === k && <motion.span layoutId="tab-pill" className="absolute inset-0 rounded-[8px] bg-paper shadow-sm" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
+                            <span className="relative">
+                              {k === "request" ? t("tabRequest") : k === "requirements" ? t("tabRequirements") : `${t("tabQuestions")} (${review.questions.length})`}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="mt-5 grid gap-6 lg:mt-6 lg:grid-cols-12 lg:items-start">
+                      <div className={`flex flex-col gap-6 lg:sticky lg:top-[84px] lg:col-span-6 ${tab === "requirements" ? "hidden lg:flex" : ""}`}>
+                        <div className={tab === "questions" ? "hidden lg:block" : ""}>
+                          <RequestPane
+                            analysis={analysis}
+                            items={items}
+                            selected={selected}
+                            hovered={hovered}
+                            onSelect={(id) => {
+                              selectItem(id);
+                              if (id && window.innerWidth < 1024) setTab("requirements");
+                            }}
+                            onSelectSlot={(slot) => {
+                              setActiveSlot(slot);
+                              setSelected(null);
+                              if (window.innerWidth < 1024) setTab("requirements");
+                            }}
+                            onHover={setHovered}
+                            runKey={runKey}
+                            onChangeClient={(name) => void run(text, { clientSpeaker: name, fromStage: "review" })}
+                          />
+                        </div>
+                        <div className={tab === "request" ? "hidden lg:block" : ""}>
+                          <QuestionsPreview review={review} onOpen={() => setStage("brief")} />
+                        </div>
+                      </div>
+                      <div className={`lg:col-span-6 ${tab === "requirements" ? "" : "hidden lg:block"}`}>
+                        <RequirementsPane
+                          review={review}
+                          mode={analysis.mode}
+                          vague={analysis.vague}
+                          selected={selected}
+                          editing={editing}
+                          activeSlot={activeSlot}
+                          onSelect={selectItem}
+                          onHover={setHovered}
+                          onEdit={setEditing}
+                          onSave={(id, tx) => {
+                            setItems((its) => its.map((i) => (i.id === id ? { ...i, statement: tx, edited: true } : i)));
+                            setEditing(null);
+                            toast(t("edited"));
+                          }}
+                          onConfirm={(id) => {
+                            setItems((its) => its.map((i) => (i.id === id ? { ...i, userConfirmed: true } : i)));
+                            toast(t("confirmedByYou"));
+                          }}
+                          onSetNa={(slot, reason) => setOverrides((o) => ({ na: { ...o.na, [slot]: reason } }))}
+                          onClearNa={(slot) =>
+                            setOverrides((o) => {
+                              const na = { ...o.na };
+                              delete na[slot];
+                              return { na };
+                            })
+                          }
+                        />
+                      </div>
                     </div>
                   </div>
 
-                  <div className="fixed inset-x-0 bottom-0 z-20 border-t border-rule/80 bg-desk/90 backdrop-blur-md">
-                    <div className="mx-auto flex h-16 w-full max-w-[1280px] items-center gap-3 px-5 sm:px-8">
+                  <Connector id={selected} />
+
+                  <div className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-rule/80 bg-desk/90 backdrop-blur-xl">
+                    <div className="mx-auto flex h-[68px] w-full max-w-[1240px] items-center gap-3 px-5 sm:px-8">
                       <button
                         onClick={() => {
                           setText(baseText || text);
                           setStage("paste");
                         }}
-                        className="inline-flex h-10 items-center gap-1.5 rounded-[8px] px-3 text-[13.5px] font-medium text-ink-2 hover:bg-paper hover:text-ink"
+                        className="inline-flex h-10 items-center gap-1.5 rounded-[10px] px-3 text-[14px] font-medium text-ink-2 hover:bg-paper hover:text-ink"
                       >
-                        <IconBack /> Edit request
+                        <IconBack /> {t("editRequest")}
                       </button>
-                      <span className="ml-auto hidden text-[13px] text-ink-2 sm:inline">
-                        {review.questions.length} question{review.questions.length === 1 ? "" : "s"} for the client
+                      <span className="ml-auto hidden text-[13.5px] text-ink-2 sm:inline">
+                        {review.questions.length} {review.questions.length === 1 ? t("questionForClient") : t("questionsForClient")}
                       </span>
                       <button
+                        data-tour="next"
                         onClick={() => {
                           setStage("brief");
                           window.scrollTo({ top: 0 });
                         }}
-                        className="ml-auto inline-flex h-10 items-center rounded-[8px] bg-ink px-5 text-[14px] font-semibold text-white shadow-[0_6px_16px_-8px_rgba(19,33,60,0.7)] transition-[transform,background-color] hover:bg-[#1b2d50] active:scale-[0.98] sm:ml-0"
+                        className="ml-auto inline-flex h-11 items-center rounded-[10px] bg-ink px-5 text-[14.5px] font-semibold text-on-ink shadow-[0_8px_18px_-10px_rgb(var(--shadow-color)/0.7)] transition-[transform,background-color] hover:bg-ink/90 active:scale-[0.98] sm:ml-0"
                       >
-                        See brief and questions
+                        {t("seeBrief")}
                       </button>
                     </div>
                   </div>
+                  <Tour open={tourOpen} onClose={closeTour} />
                 </motion.div>
               )}
               {stage === "brief" && analysis && review && brief && (
                 <motion.div key="brief" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
-                  <BriefScreen
-                    brief={brief}
-                    review={review}
-                    onBack={() => setStage("review")}
-                    onReply={addReply}
-                    hasReply={!!reply}
-                    sampleReply={sample?.reply}
-                  />
+                  <BriefScreen brief={brief} review={review} onBack={() => setStage("review")} onReply={addReply} hasReply={!!reply} sampleReply={sample?.reply} toast={toast} />
                 </motion.div>
               )}
             </AnimatePresence>
           </main>
-
-          {stage !== "review" && (
-            <footer className="border-t border-rule/70">
-              <div className="mx-auto flex w-full max-w-[1280px] flex-wrap items-center gap-x-5 gap-y-1 px-5 py-4 text-[12px] text-ink-3 sm:px-8">
-                <span>BriefReady, built for CodeEncoders India 2026 by Team Cache Me Out.</span>
-                <span>No database: a request is only held briefly in server memory to reuse identical reviews.</span>
-                {REPO_URL && (
-                  <a className="underline underline-offset-4 hover:text-ink" href={REPO_URL} target="_blank" rel="noreferrer">
-                    Source code
-                  </a>
-                )}
-                {PDF_URL && (
-                  <a className="underline underline-offset-4 hover:text-ink" href={PDF_URL} target="_blank" rel="noreferrer">
-                    Project PDF
-                  </a>
-                )}
-              </div>
-            </footer>
-          )}
+          <Toast message={toastMsg} />
         </div>
       </LayoutGroup>
     </MotionConfig>
+  );
+}
+
+export function App() {
+  return (
+    <PrefsProvider>
+      <AppInner />
+    </PrefsProvider>
   );
 }

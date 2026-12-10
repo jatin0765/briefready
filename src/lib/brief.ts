@@ -20,6 +20,7 @@ export interface Brief {
   toConfirm: { slot: SlotId; label: string; reason: string }[];
   checklist: { text: string; confirmed: boolean }[];
   questions: string[];
+  questionsHinglish: string[];
   status: string;
 }
 
@@ -93,6 +94,7 @@ export function composeBrief(items: Item[], vague: VagueHit[], review: Review): 
     toConfirm,
     checklist,
     questions: review.questions.map((q) => q.text),
+    questionsHinglish: review.questions.map((q) => q.hinglish),
     status,
   };
 }
