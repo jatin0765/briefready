@@ -114,7 +114,7 @@ export function PasteScreen({
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-          className="max-w-[18ch] font-serif text-[34px] leading-[1.08] font-semibold tracking-[-0.01em] text-balance text-ink sm:text-[44px] [font-variation-settings:'opsz'_60]"
+          className="max-w-[18ch] font-serif text-[31px] leading-[1.08] font-semibold tracking-[-0.01em] text-balance text-ink sm:text-[44px] [font-variation-settings:'opsz'_60]"
         >
           Know what the client actually asked for.
         </motion.h1>
@@ -124,8 +124,11 @@ export function PasteScreen({
           transition={{ duration: 0.5, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
           className="mt-3 max-w-[56ch] text-[15.5px] leading-relaxed text-ink-2"
         >
-          Paste a website request. BriefReady separates what the client confirmed from what is unclear or missing, checks
-          every requirement against their exact words, and drafts the brief and the questions to send back.
+          <span className="sm:hidden">Paste a website request. See what the client confirmed, what is unclear and what is missing, then copy the brief and the questions.</span>
+          <span className="hidden sm:inline">
+            Paste a website request. BriefReady separates what the client confirmed from what is unclear or missing, checks
+            every requirement against their exact words, and drafts the brief and the questions to send back.
+          </span>
         </motion.p>
 
         <motion.div
@@ -149,7 +152,7 @@ export function PasteScreen({
               if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && canRun) onRun(text);
             }}
             placeholder="Paste the client's email, WhatsApp chat or call notes here. English and Hinglish both work."
-            className="paper-lined block h-[150px] w-full resize-y bg-transparent px-5 py-3 font-serif text-[17px] leading-[1.75em] text-ink outline-none placeholder:text-ink-3/80 sm:h-[160px]"
+            className="paper-lined block h-[118px] w-full resize-y bg-transparent px-5 py-3 font-serif text-[17px] leading-[1.75em] text-ink outline-none placeholder:text-ink-3/80 sm:h-[160px]"
           />
           <div className="flex flex-wrap items-center gap-3 border-t border-rule-2 bg-desk/40 px-4 py-3">
             <button
