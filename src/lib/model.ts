@@ -52,7 +52,21 @@ const JSON_SCHEMA = {
   required: ["deliverable_named", "items", "vague_terms"],
 };
 
-const SLOT_GUIDE = SLOTS.map((s) => `- ${s.id}: ${s.label}. ${s.needs}.`).join("\n");
+const SLOT_HINTS: Record<string, string> = {
+  goal: "Who the website is for and why (the business, the occasion, the purpose).",
+  pages: "Which pages or what the site shows (menu, photos, gallery, about, contact, blog), or how many pages.",
+  features: "What visitors can do (order, book, pay, log in, fill a form, track an order), plus payment and delivery decisions.",
+  budget: "Money: an amount, a range, or words about the budget.",
+  deadline: "When it must be live or delivered, launch dates, durations.",
+  content: "Who writes or supplies the text, photos and other material.",
+  design: "Look and feel: style words, example websites, logo, colours, brand assets.",
+  done: "What must work for the client to accept or sign off the work.",
+  hosting: "Domain name, hosting, server, who owns or buys them.",
+  devices: "Phones, tablets, computers, browsers, mobile friendly, responsive.",
+  languages: "Which languages the site uses.",
+  revisions: "How many rounds of changes are included.",
+};
+const SLOT_GUIDE = SLOTS.map((s) => `- ${s.id}: ${s.label}. ${SLOT_HINTS[s.id] ?? s.needs}`).join("\n");
 
 export const SYSTEM_PROMPT = `You extract project requirements from a client's message to a web agency or freelancer.
 The message may be in English, Hindi written in Latin letters (Hinglish), or both.
@@ -62,7 +76,7 @@ ${SLOT_GUIDE}
 
 Rules:
 1. quote must be copied character for character from the client's text: the shortest span (usually 3 to 15 words) that states the requirement. Never paraphrase, translate or join separate parts in a quote.
-2. statement restates only what the quote says, in plain English, at most 12 words. Do not add numbers, dates, years, names or features that are not in the quote. Do not guess.
+2. statement restates only what the quote says, as a short requirement in plain English (at most 10 words, for example "Online cake ordering" or "Show the menu and photos"). Every fact in the statement (names, places, numbers, features) must be inside the quote, so choose a quote long enough to contain them. Do not add numbers, dates, years, names or features that are not in the quote. Do not guess.
 3. One requirement per item. If one sentence states two things (for example a page list and a device need), make two items with two quotes.
 4. polarity "exclude" when the client rules something out ("no online payment", "payment nahi chahiye").
 5. condition "optional" for maybe, nice to have, later, if possible; "conditional" for if or unless; otherwise "none".

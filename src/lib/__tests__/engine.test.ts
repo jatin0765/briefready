@@ -172,3 +172,27 @@ describe("support check on realistic model statements", () => {
     expect(supportCheck(st, q, slot).ok).toBe(true);
   });
 });
+
+describe("model quote repair", () => {
+  test("expands a too-short quote to its sentence when that supports the statement", async () => {
+    const a = await analyze(S.bakery.text, {
+      now: NOW,
+      modelCall: async () => ({
+        model: "mock",
+        output: {
+          deliverable_named: true,
+          items: [
+            { slot: "goal", statement: "Website for the bakery's second outlet in Dehradun", quote: "need a modern website", polarity: "include", condition: "none" },
+            { slot: "features", statement: "Show the menu and photos", quote: "show our menu and photos", polarity: "include", condition: "none" },
+          ],
+          vague_terms: [],
+        },
+      }),
+    });
+    const goal = a.items.find((i) => i.source === "model" && i.slot === "goal")!;
+    expect(goal.checks).toEqual([]);
+    expect(goal.quote).toMatch(/^we’re opening a second outlet/);
+    const menu = a.items.find((i) => i.source === "model" && /menu/.test(i.statement))!;
+    expect(menu.slot).toBe("pages");
+  });
+});

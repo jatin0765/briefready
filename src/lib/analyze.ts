@@ -25,6 +25,20 @@ export interface AnalyzeOptions {
   modelCall?: (text: string, client: string | null) => Promise<{ output: ModelOutput; model: string }>;
 }
 
+/** The sentence (or line) that contains [start, end), trimmed. */
+export function sentenceAround(text: string, start: number, end: number): { start: number; end: number; text: string } | null {
+  let s = start;
+  while (s > 0 && !/[.!?\n]/.test(text[s - 1])) s--;
+  let e = end;
+  while (e < text.length && !/[.!?\n]/.test(text[e])) e++;
+  while (s < e && /[\s"'“”]/.test(text[s])) s++;
+  while (e > s && /[\s"'“”,]/.test(text[e - 1])) e--;
+  const lead = /^(?:hi|hello|hey|hii+|namaste)\b[^,.!\n]{0,20}[,!]\s*/i.exec(text.slice(s, e));
+  if (lead) s += lead[0].length;
+  if (e <= s) return null;
+  return { start: s, end: e, text: text.slice(s, e) };
+}
+
 function overlap(a: { start: number; end: number }, b: { start: number; end: number }) {
   return a.start < b.end && b.start < a.end;
 }
@@ -76,19 +90,36 @@ export async function analyze(rawText: string, opts: AnalyzeOptions = {}): Promi
           rejected.push({ statement: mi.statement, quote: mi.quote, reason: loc.reason ?? "Quote not found" });
           return;
         }
-        const slot = mi.slot as SlotId;
-        const support = supportCheck(mi.statement, loc.found.text, slot);
+        let slot = mi.slot as SlotId;
+        let span = loc.found;
+        let support = supportCheck(mi.statement, span.text, slot);
+        if (!support.ok) {
+          // The model often quotes too little. Try the whole sentence the quote sits in.
+          const sent = sentenceAround(text, span.start, span.end);
+          if (sent && inClient(sent.start, sent.end) && sent.end - sent.start <= 300) {
+            const s2 = supportCheck(mi.statement, sent.text, slot);
+            if (s2.ok) {
+              span = sent;
+              support = s2;
+            }
+          }
+        }
+        const values = extractValues(span.text, opts.now);
+        // Content to show (menu, photos) is a page decision, not a feature, unless it involves ordering or paying.
+        if (slot === "features" && values.pageNames.length && !values.commerce && !values.booking && !values.payment && !values.fulfilment && /\b(?:show|display|list|showcase|include)\b/i.test(span.text)) {
+          slot = "pages";
+        }
         items.push({
           id: `m${idx}`,
           slot,
           statement: mi.statement.replace(/\.$/, ""),
-          quote: loc.found.text,
-          start: loc.found.start,
-          end: loc.found.end,
+          quote: span.text,
+          start: span.start,
+          end: span.end,
           polarity: mi.polarity,
           condition: mi.condition,
           source: "model",
-          values: extractValues(loc.found.text, opts.now),
+          values,
           checks: support.ok ? [] : [support.reason ?? "Statement adds details not in the quote"],
         });
       });
