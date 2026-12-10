@@ -74,6 +74,8 @@ export interface CaseResult {
 
 async function runCase(c: EvalCase, apiKey: string | undefined, model: string | undefined, withPlain: boolean): Promise<CaseResult> {
   const t0 = Date.now();
+  // BriefReady and the plain prompt run at the same time to keep the whole evaluation short.
+  const plainP = withPlain && apiKey ? plainPrompt(apiKey, model, c.text).catch((e: unknown) => e as Error) : null;
   const a = await analyze(c.text, { apiKey, model });
   const r = computeReview(a.items, a.vague);
   const brief = composeBrief(a.items, a.vague, r);
@@ -97,9 +99,10 @@ async function runCase(c: EvalCase, apiKey: string | undefined, model: string | 
       openTotal: open.length,
     },
   };
-  if (withPlain && apiKey) {
+  if (plainP) {
     try {
-      const p = await plainPrompt(apiKey, model, c.text);
+      const p = await plainP;
+      if (p instanceof Error) throw p;
       res.plain = {
         requirements: p.requirements.length,
         invented: invented(p.requirements, c.text),

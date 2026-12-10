@@ -18,7 +18,7 @@ export async function GET(request: Request) {
     apiKey: process.env.GEMINI_API_KEY,
     model: process.env.GEMINI_MODEL,
     withPlain: params.get("plain") !== "0",
-    concurrency: 3,
+    concurrency: 5,
   });
   return Response.json({ ranAt: new Date().toISOString(), seconds: Math.round((Date.now() - t0) / 1000), ...out });
 }
