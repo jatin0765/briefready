@@ -131,7 +131,12 @@ export async function analyze(rawText: string, opts: AnalyzeOptions = {}): Promi
         const f = loc.found;
         if (vague.some((v) => overlap(v, f))) continue;
         const slot = vt.slot as SlotId;
-        vague.push({ id: `mv${f.start}`, term: f.text, start: f.start, end: f.end, slot, needs: NEEDS_BY_SLOT[slot] ?? "decision" });
+        // Only accept model vague words for slots where a concrete value settles them.
+        // ("mobile friendly" is a real requirement for devices, not a vague word.)
+        const needs = NEEDS_BY_SLOT[slot];
+        if (!needs) continue;
+        if (f.text.split(/\s+/).length > 3) continue;
+        vague.push({ id: `mv${f.start}`, term: f.text, start: f.start, end: f.end, slot, needs });
       }
       vague.sort((a, b) => a.start - b.start);
 
