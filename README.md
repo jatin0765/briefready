@@ -130,7 +130,7 @@ sequenceDiagram
     W-->>U: Highlights, tiles, requirements, questions
 ```
 
-If the model is busy (HTTP 503) or over quota (429), the next model is tried. If every model fails, the review runs on the rule check alone and the screen says **Rule check only**, so the workflow never stops.
+If the model is busy (HTTP 503) or over quota (429), the next model is tried, then the second provider (Groq) if a key is set. If every model fails, the review runs on the rule check alone and the screen says **Rule check only**, so the workflow never stops.
 
 The endpoint streams these steps as NDJSON when the client sends `Accept: application/x-ndjson` (the app does), and returns plain JSON otherwise.
 
@@ -193,6 +193,7 @@ The endpoint streams these steps as NDJSON when the client sends `Accept: applic
 | Name | Version | Used for |
 | --- | --- | --- |
 | Google Gemini API (`gemini-3.8-flash`) | GA model | Proposes requirements as structured JSON. Fallbacks: `gemini-3.7-flash`, `gemini-3.5-flash`, `gemini-3.5-flash-lite` |
+| Groq API (`openai/gpt-oss-120b`, optional) | Free plan | Second provider when every Gemini model is out of quota or busy: OpenAI-compatible endpoint, strict JSON schema. Then `gpt-oss-20b` and `qwen3.8-27b`. Any OpenAI-compatible provider can be set instead. |
 | `@google/genai` | 3.9.0 | Gemini SDK (structured output with a JSON schema, low thinking level) |
 | Next.js | 16.5.1 | App Router, route handlers on the Node.js runtime |
 | React | 19.3.1 | UI |
@@ -201,7 +202,7 @@ The endpoint streams these steps as NDJSON when the client sends `Accept: applic
 | Motion (for React) | 15.0.2 | Springs, layout animations, 3D scene, tile flips |
 | Zod | 4.6.7 | Validates every model response |
 | chrono-node | 2.10.3 | Date parsing (keeps whether a year was stated) |
-| Vitest | 5.1.2 | 61 tests in 6 files: engine, evaluation, prompt injection, manual add and explanations, model cool-down, seeded fuzz tests |
+| Vitest | 5.1.2 | 66 tests in 7 files: engine, evaluation, prompt injection, manual add and explanations, model cool-down, second provider, seeded fuzz tests |
 | axe-core | 4.14.1 | Accessibility audit (WCAG 2.1 A and AA) of 10 screens, light and dark |
 | GitHub Actions | | CI: type check, lint, tests and a production build on every push |
 | Fontsource: Newsreader, Hanken Grotesk, Noto Sans Devanagari | 5.3 | Self-hosted fonts, including Hindi |
@@ -230,7 +231,7 @@ Ten requests (bakery, one-liner, Hinglish, chat, clinic, photographer, coaching,
 
 | What | How | Result |
 | --- | --- | --- |
-| Unit and integration tests | `npm test` (Vitest), run by CI on every push | 61 passing |
+| Unit and integration tests | `npm test` (Vitest), run by CI on every push | 66 passing |
 | Seeded fuzz tests | Random requests mixing English, Hindi, Hinglish, emoji, ₹ amounts, curly quotes and zero-width characters: quotes must be found with exact offsets, invented words never match, added numbers always fail, the whole pipeline never throws | Found and fixed 4 real bugs: emoji shifted highlight offsets; "January 1.5L" read as 1 January; "January 2027" written as 1 January 2027; "20 January 20" read as the year 2020 |
 | Prompt injection | 8 English and Hinglish attack lines must be caught; samples and the 10 evaluation cases must raise no false alarm; a model that obeys the attack still cannot confirm anything | Passing |
 | Accessibility | `npm run a11y` (axe-core, WCAG 2.1 A and AA) on home, review, add dialog, brief and evaluation, light and dark | 0 violations after fixing contrast and two accessible names |
@@ -280,7 +281,7 @@ src/
     Header.tsx, prefs.tsx, InfoBadge.tsx  Navigation, theme, language, text size
   lib/
     analyze.ts      Orchestrates one review
-    model.ts        Gemini call, JSON schema, Zod, fallback chain, masking
+    model.ts        Gemini call, second provider (OpenAI-compatible), JSON schema, Zod, fallback chain, cool-downs, masking
     quote.ts, normalize.ts, verify.ts     Quote matching and support check
     rules.ts, values.ts, lexicon.ts       Rule check, value parsing, vague words
     speakers.ts     Chat speaker split
@@ -312,7 +313,7 @@ cd briefready
 npm install
 cp .env.example .env.local   # add GEMINI_API_KEY (optional)
 npm run dev                  # http://localhost:3000
-npm test                     # 61 tests
+npm test                     # 66 tests
 npm run typecheck && npm run lint
 npm run a11y                 # needs the app running on port 3100 and Python Playwright
 ```
@@ -321,6 +322,8 @@ npm run a11y                 # needs the app running on port 3100 and Python Pla
 | --- | --- | --- |
 | `GEMINI_API_KEY` | No | Turns on AI extraction. Without it, the app runs in rule-check-only mode and says so. |
 | `GEMINI_MODEL` | No | Overrides the first model tried (default `gemini-3.8-flash`). |
+| `FALLBACK_API_KEY` | No | A key for a second, OpenAI-compatible provider, tried after every Gemini model. With only this set, Groq's free plan is used. |
+| `FALLBACK_BASE_URL`, `FALLBACK_MODELS` | No | Point the second provider elsewhere (for example OpenRouter or GitHub Models) and choose its models, comma separated. |
 | `NEXT_PUBLIC_REPO_URL` | No | Repository link shown in the app. |
 | `NEXT_PUBLIC_PDF_URL` | No | Project PDF link shown in the footer. |
 
@@ -337,7 +340,7 @@ Never commit a key. `.env*` files are git-ignored; on Vercel the key is an envir
 ## Privacy and security
 
 - No database and nothing written to disk. The last review is stored only in the user's own browser.
-- E-mail addresses and phone numbers are masked in the copy sent to the model.
+- E-mail addresses and phone numbers are masked in the copy sent to the model, for both providers.
 - The client's text is fenced in the prompt and treated as data; lines that try to instruct the AI are detected and cannot confirm anything.
 - A damaged or outdated saved review is checked before it is restored and dropped if invalid; error screens offer to clear it.
 - To save the free model quota, a model result for the exact same text is kept in server memory for up to 6 hours and reused.
