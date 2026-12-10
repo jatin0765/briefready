@@ -126,7 +126,9 @@ export function coolDownFor(error: string, now = Date.now()): { ms: number; why:
   if (QUOTA.test(error)) {
     // Gemini names its daily quota "...PerDay..." and resets it at midnight Pacific time.
     if (/PerDay/.test(error)) return { ms: msToPacificMidnight(now), why: "day" };
-    const daily = /per day|daily|\bRPD\b|\bTPD\b/i.test(error);
+    // OpenRouter's free-model allowance ("free-models-per-day") resets at midnight UTC.
+    if (/free-models-per-day/i.test(error)) return { ms: Math.max(60_000, 86_400_000 - (now % 86_400_000)), why: "day" };
+    const daily = /per[ -]day|daily|\bRPD\b|\bTPD\b/i.test(error);
     if (daily) return { ms: Math.max(60_000, retryMs ?? msToPacificMidnight(now)), why: "day" };
     return { ms: Math.min(5 * 60_000, Math.max(10_000, retryMs ?? 60_000)), why: "minute" };
   }
@@ -160,15 +162,24 @@ export interface FallbackConfig {
   name: string;
 }
 
-/** Read the fallback provider from the environment. FALLBACK_API_KEY alone is enough for Groq. */
+const PROVIDERS: Record<string, { baseUrl: string; models: string; name: string }> = {
+  groq: { baseUrl: "https://api.groq.com/openai/v1", models: "openai/gpt-oss-120b,openai/gpt-oss-20b,qwen/qwen3.8-27b", name: "Groq" },
+  // "openrouter/free" routes each request to a free model that supports what the request needs (here, structured output).
+  openrouter: { baseUrl: "https://openrouter.ai/api/v1", models: "openrouter/free", name: "OpenRouter" },
+};
+
+/**
+ * Read the second provider from the environment. FALLBACK_API_KEY alone is enough:
+ * keys starting "sk-or-" are OpenRouter, others are Groq unless FALLBACK_BASE_URL says otherwise.
+ */
 export function fallbackConfig(env: Record<string, string | undefined> = process.env): FallbackConfig | null {
   const apiKey = env.FALLBACK_API_KEY?.trim();
   if (!apiKey) return null;
-  const baseUrl = (env.FALLBACK_BASE_URL?.trim() || "https://api.groq.com/openai/v1").replace(/\/+$/, "");
-  const models = (env.FALLBACK_MODELS?.trim() || "openai/gpt-oss-120b,openai/gpt-oss-20b,qwen/qwen3.8-27b")
-    .split(",")
-    .map((m) => m.trim())
-    .filter(Boolean);
+  const preset = apiKey.startsWith("sk-or-") ? PROVIDERS.openrouter : PROVIDERS.groq;
+  const baseUrl = (env.FALLBACK_BASE_URL?.trim() || preset.baseUrl).replace(/\/+$/, "");
+  const sameHost = baseUrl === preset.baseUrl;
+  const models = (env.FALLBACK_MODELS?.trim() || (sameHost ? preset.models : "")).split(",").map((m) => m.trim()).filter(Boolean);
+  if (!models.length) return null;
   const host = (() => {
     try {
       return new URL(baseUrl).hostname;
@@ -176,7 +187,9 @@ export function fallbackConfig(env: Record<string, string | undefined> = process
       return "";
     }
   })();
-  const name = env.FALLBACK_NAME?.trim() || (host.includes("groq") ? "Groq" : host.includes("openrouter") ? "OpenRouter" : host.includes("github") ? "GitHub Models" : host || "fallback");
+  const name =
+    env.FALLBACK_NAME?.trim() ||
+    (host.includes("groq") ? "Groq" : host.includes("openrouter") ? "OpenRouter" : host.includes("mistral") ? "Mistral" : host || "fallback");
   return { apiKey, baseUrl, models, name };
 }
 
@@ -196,34 +209,57 @@ function strictSchema(node: unknown): unknown {
 }
 const STRICT_SCHEMA = strictSchema(JSON_SCHEMA);
 
-/** One call to an OpenAI-compatible chat completions endpoint with a strict JSON schema. Returns the JSON text. */
+/** Strip a Markdown code fence some models wrap around JSON. */
+export function unfence(s: string): string {
+  const t = s.trim();
+  const m = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(t);
+  return m ? m[1] : t;
+}
+
+const UNSUPPORTED_FORMAT = /response_format|json_schema|structured output|not support.*(?:schema|format)|unsupported.*(?:schema|format)/i;
+
+/** One call to an OpenAI-compatible chat completions endpoint. Strict JSON schema first; plain JSON mode if the model does not support it. */
 async function callCompatible(cfg: FallbackConfig, model: string, system: string, user: string, timeoutMs: number): Promise<string> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
+  const openrouter = cfg.baseUrl.includes("openrouter.ai");
+  const send = async (schemaMode: boolean) => {
     const res = await fetch(`${cfg.baseUrl}/chat/completions`, {
       method: "POST",
       signal: ctrl.signal,
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${cfg.apiKey}` },
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${cfg.apiKey}`,
+        ...(openrouter ? { "HTTP-Referer": "https://briefready-nine-wheat.vercel.app", "X-Title": "BriefReady" } : {}),
+      },
       body: JSON.stringify({
         model,
         messages: [
-          { role: "system", content: system },
+          { role: "system", content: schemaMode ? system : `${system}\n\nAnswer with one JSON object only, matching this JSON schema:\n${JSON.stringify(STRICT_SCHEMA)}` },
           { role: "user", content: user },
         ],
         temperature: 0.2,
-        max_completion_tokens: 4096,
-        response_format: { type: "json_schema", json_schema: { name: "requirements", strict: true, schema: STRICT_SCHEMA } },
+        max_tokens: 4096,
+        response_format: schemaMode ? { type: "json_schema", json_schema: { name: "requirements", strict: true, schema: STRICT_SCHEMA } } : { type: "json_object" },
         // GPT-OSS models reason before answering; low effort keeps a review fast, and the reasoning text is not needed.
-        ...(/gpt-oss/i.test(model) ? { reasoning_effort: "low", include_reasoning: false } : {}),
+        ...(/gpt-oss/i.test(model) && !openrouter ? { reasoning_effort: "low", include_reasoning: false } : {}),
       }),
     });
     const body = await res.text();
     if (!res.ok) throw new Error(`${res.status} ${body.slice(0, 400)}`);
-    const data = JSON.parse(body) as { choices?: { message?: { content?: string | null } }[] };
+    const data = JSON.parse(body) as { choices?: { message?: { content?: string | null } }[]; error?: { message?: string } };
+    if (data.error?.message) throw new Error(data.error.message);
     const content = data.choices?.[0]?.message?.content;
     if (!content) throw new Error("empty answer");
-    return content;
+    return unfence(content);
+  };
+  try {
+    try {
+      return await send(true);
+    } catch (e) {
+      if (e instanceof Error && e.name !== "AbortError" && /^400\b/.test(e.message) && UNSUPPORTED_FORMAT.test(e.message)) return await send(false);
+      throw e;
+    }
   } catch (e) {
     if (e instanceof Error && e.name === "AbortError") throw new Error(`timed out after ${timeoutMs / 1000}s`);
     throw e;
@@ -315,7 +351,8 @@ export async function extractWithModel(opts: {
       }
       errors.push(`${label} #${attempt}: ${lastError}`);
       console.error(`[model] ${label} attempt ${attempt} failed:`, lastError);
-      if (FATAL.test(lastError) || /\b401\b|invalid api key|invalid_api_key/i.test(lastError)) {
+      // A bad key, or an account setting that blocks these models (OpenRouter's data policy): not worth retrying now.
+      if (FATAL.test(lastError) || /\b401\b|invalid api key|invalid_api_key|data policy|No endpoints found/i.test(lastError)) {
         // A bad key for this provider: leave its models alone for a while and try the other provider.
         for (const s of steps) if (s.provider === step.provider) coolUntil.set(s.label, { until: Date.now() + 10 * 60_000, why: "busy" });
         break;

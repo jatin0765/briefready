@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { analyze } from "../analyze";
-import { coolDownFor, coolingModels, fallbackConfig, resetCoolDowns } from "../model";
+import { coolDownFor, coolingModels, fallbackConfig, resetCoolDowns, unfence } from "../model";
 import { computeReview } from "../status";
 
 const NOW = new Date("2026-12-10T12:00:00+05:30");
@@ -83,5 +83,37 @@ describe("second provider (OpenAI-compatible, Groq by default)", () => {
     const cd = coolDownFor("429 Rate limit reached for model on requests per day (RPD): Limit 1000. Please try again in 1m26.4s.")!;
     expect(cd.why).toBe("day");
     expect(cd.ms).toBe(86_400);
+  });
+
+  test("an OpenRouter key is recognised by its prefix and uses the free router", () => {
+    const or = fallbackConfig({ FALLBACK_API_KEY: "sk-or-v1-abc" })!;
+    expect(or.name).toBe("OpenRouter");
+    expect(or.baseUrl).toBe("https://openrouter.ai/api/v1");
+    expect(or.models).toEqual(["openrouter/free"]);
+    // A custom address needs its own model list.
+    expect(fallbackConfig({ FALLBACK_API_KEY: "x", FALLBACK_BASE_URL: "https://api.mistral.ai/v1" })).toBeNull();
+    expect(fallbackConfig({ FALLBACK_API_KEY: "x", FALLBACK_BASE_URL: "https://api.mistral.ai/v1", FALLBACK_MODELS: "mistral-small-latest" })!.name).toBe("Mistral");
+  });
+
+  test("a model without schema support is asked again in plain JSON mode; code fences are removed", async () => {
+    const formats: string[] = [];
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body));
+      formats.push(body.response_format.type);
+      if (body.response_format.type === "json_schema") return new Response('{"error":{"message":"response_format json_schema is not supported by this model"}}', { status: 400 });
+      return new Response(JSON.stringify({ choices: [{ message: { content: "```json\n" + JSON.stringify(ANSWER) + "\n```" } }] }), { status: 200 });
+    });
+    const a = await analyze(TEXT, { now: NOW, fallback: fallbackConfig({ FALLBACK_API_KEY: "sk-or-v1-abc" }) });
+    expect(formats).toEqual(["json_schema", "json_object"]);
+    expect(a.mode).toBe("model");
+    expect(a.model).toBe("openrouter/free via OpenRouter");
+    expect(unfence("```json\n{}\n```")).toBe("{}");
+  });
+
+  test("OpenRouter's daily free limit waits until midnight UTC", () => {
+    const now = Date.parse("2026-12-10T15:00:00Z");
+    const cd = coolDownFor('429 {"error":{"message":"Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day"}}', now)!;
+    expect(cd.why).toBe("day");
+    expect(cd.ms).toBe(9 * 3600 * 1000);
   });
 });
