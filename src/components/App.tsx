@@ -28,6 +28,19 @@ const REPLY_MARK = "\n\nClient reply\n";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** A saved review from an older version, or a damaged one, is dropped instead of crashing the page. */
+function validSaved(s: unknown): s is { text?: string; baseText?: string; reply?: string; analysis: Analysis; items: Item[]; overrides?: Overrides; removedKeys?: string[]; stage?: string } {
+  if (!s || typeof s !== "object") return false;
+  const o = s as Record<string, unknown>;
+  const a = o.analysis as Record<string, unknown> | undefined;
+  if (!a || typeof a.text !== "string" || !Array.isArray(a.items) || !Array.isArray(a.vague) || !Array.isArray(a.notices)) return false;
+  if (!Array.isArray(o.items)) return false;
+  return (o.items as unknown[]).every((i) => {
+    const it = i as Record<string, unknown>;
+    return typeof it?.id === "string" && typeof it.start === "number" && typeof it.end === "number" && typeof it.slot === "string" && Array.isArray(it.checks) && typeof it.values === "object";
+  });
+}
+
 function QuestionsPreview({ review, onOpen }: { review: Review; onOpen: () => void }) {
   const { t, qlang } = usePrefs();
   const qs = review.questions;
@@ -82,6 +95,23 @@ function AppInner() {
   const [toastAction, setToastAction] = useState<ToastAction | null>(null);
   const [addDraft, setAddDraft] = useState<AddDraft | null>(null);
   const [removedKeys, setRemovedKeys] = useState<string[]>([]);
+  const [offline, setOffline] = useState(false);
+
+  useEffect(() => {
+    const update = () => setOffline(!navigator.onLine);
+    update();
+    const back = () => {
+      update();
+      toast(t("backOnline"));
+    };
+    window.addEventListener("offline", update);
+    window.addEventListener("online", back);
+    return () => {
+      window.removeEventListener("offline", update);
+      window.removeEventListener("online", back);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [changed, setChanged] = useState<Set<SlotId>>(new Set());
   const [diffCount, setDiffCount] = useState(0);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -102,7 +132,7 @@ function AppInner() {
       const raw = localStorage.getItem(STORE_KEY);
       if (raw) {
         const s = JSON.parse(raw);
-        if (s.analysis && s.items) {
+        if (validSaved(s)) {
           setText(s.text ?? "");
           setBaseText(s.baseText ?? "");
           setReply(s.reply ?? "");
@@ -114,7 +144,12 @@ function AppInner() {
         }
       }
     } catch {
-      /* storage unavailable */
+      /* storage unavailable or saved data unreadable: start fresh */
+      try {
+        localStorage.removeItem(STORE_KEY);
+      } catch {
+        /* ignore */
+      }
     }
     setRestored(true);
   }, []);
@@ -323,6 +358,19 @@ function AppInner() {
             onHelp={() => setTourOpen(true)}
           />
 
+          <AnimatePresence>
+            {offline && (
+              <motion.div
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: "auto", opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                role="status"
+                className="no-print overflow-hidden border-b border-amber-ink/15 bg-amber-2 text-center text-[13.5px] text-ink"
+              >
+                <div className="px-5 py-2">{t("offline")}</div>
+              </motion.div>
+            )}
+          </AnimatePresence>
           <main className="flex-1" style={scale !== 1 ? { zoom: scale } : undefined}>
             <AnimatePresence mode="wait">
               {stage === "paste" && (

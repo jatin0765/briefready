@@ -129,7 +129,18 @@ export function PasteScreen({
               }}
               placeholder={t("placeholder")}
               className="paper-lined block h-[132px] w-full resize-y px-5 py-3 font-serif text-[17px] leading-[1.8em] text-ink outline-none placeholder:text-ink-3/75 sm:h-[150px]"
+              aria-describedby={over ? "too-long" : undefined}
             />
+            {over && (
+              <div id="too-long" role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-amber-ink/15 bg-amber-2 px-5 py-2.5 text-[13px] text-ink">
+                <span>
+                  {t("tooLong").replace("{n}", MAX_CHARS.toLocaleString("en-IN")).replace("{over}", (text.length - MAX_CHARS).toLocaleString("en-IN"))}
+                </span>
+                <button onClick={() => setText(text.slice(0, MAX_CHARS))} className="font-semibold text-ink underline decoration-ink/30 underline-offset-4">
+                  {t("trimIt")}
+                </button>
+              </div>
+            )}
             <div className="border-t border-rule-2 bg-desk/50 px-4 py-3">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
                 <span className="mr-1 text-[12.5px] text-ink-3">{t("tryLabel")}</span>
