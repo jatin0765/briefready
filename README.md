@@ -191,7 +191,7 @@ If the model is busy (HTTP 503) or over quota (429), the next model is tried. If
 | Motion (for React) | 15.0.2 | Springs, layout animations, 3D scene, tile flips |
 | Zod | 4.6.7 | Validates every model response |
 | chrono-node | 2.10.3 | Date parsing (keeps whether a year was stated) |
-| Vitest | 5.1.2 | 36 engine tests |
+| Vitest | 5.1.2 | 34 tests (engine + evaluation rules) |
 | Fontsource: Newsreader, Hanken Grotesk, Noto Sans Devanagari | 5.3 | Self-hosted fonts, including Hindi |
 | Vercel | Hobby | Hosting and deployment from GitHub |
 | GitHub | | Source code |
@@ -277,7 +277,7 @@ cd briefready
 npm install
 cp .env.example .env.local   # add GEMINI_API_KEY (optional)
 npm run dev                  # http://localhost:3000
-npm test                     # 36 engine tests
+npm test                     # 34 tests
 ```
 
 | Variable | Required | Purpose |
