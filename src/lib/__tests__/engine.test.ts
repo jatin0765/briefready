@@ -167,6 +167,9 @@ describe("support check on realistic model statements", () => {
     ["Website for the bakery's second outlet in Dehradun", "we’re opening a second outlet of our bakery in Dehradun", "goal"],
     ["Mobile-friendly design", "mobile friendly", "devices"],
     ["One-page site", "Ek simple sa one-page site chahiye", "pages"],
+    ["Four pages: Home, Menu, Gallery, Contact", "We need 4 pages: Home, Menu, Gallery and Contact", "pages"],
+    ["Launch on 20 January 2027", "Launch is 20 Jan 2027", "deadline"],
+    ["Customers pick up orders from the store", "pick up from the store", "features"],
   ];
   test.each(ok)("accepts: %s", (st, q, slot) => {
     expect(supportCheck(st, q, slot).ok).toBe(true);
@@ -195,4 +198,8 @@ describe("model quote repair", () => {
     const menu = a.items.find((i) => i.source === "model" && /menu/.test(i.statement))!;
     expect(menu.slot).toBe("pages");
   });
+});
+
+test("support check still blocks a wrong number word", () => {
+  expect(supportCheck("Five pages", "We need 4 pages", "pages").ok).toBe(false);
 });

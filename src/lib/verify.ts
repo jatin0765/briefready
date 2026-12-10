@@ -31,6 +31,21 @@ const HINGLISH: Record<string, string[]> = {
   website: ["site"],
 };
 
+const MONTHS: Record<string, string> = {
+  jan: "january", feb: "february", mar: "march", apr: "april", jun: "june", jul: "july",
+  aug: "august", sep: "september", sept: "september", oct: "october", nov: "november", dec: "december",
+};
+const NUMBER_WORDS: Record<string, string> = {
+  one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10",
+  single: "1", ek: "1", teen: "3", char: "4", chaar: "4", paanch: "5", panch: "5",
+};
+
+/** Same token for "Jan" and "January", "four" and "4". Numbers themselves are checked separately. */
+function canon(w: string): string {
+  const k = w.toLowerCase();
+  return MONTHS[k] ?? NUMBER_WORDS[k] ?? k;
+}
+
 /** Crude stemmer: good enough to match "ordering" with "order", "cakes" with "cake". */
 export function stem(w: string): string {
   let s = w.toLowerCase();
@@ -44,7 +59,7 @@ export function stem(w: string): string {
 }
 
 function words(text: string): string[] {
-  return (normalize(text).text.match(/[\p{L}]+/gu) ?? []).filter((w) => w.length > 1);
+  return (normalize(text).text.match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => w.length > 1 || /\d/.test(w)).map(canon);
 }
 
 export interface SupportResult {
@@ -72,7 +87,8 @@ export function supportCheck(statement: string, quote: string, slot: SlotId): Su
     for (const syn of HINGLISH[w] ?? []) quoteStems.add(stem(syn));
   }
   const vocab = new Set(SLOT_BY_ID[slot].vocab.map(stem));
-  const content = words(statement).filter((w) => !STOP.has(w));
+  // Digits are covered by the number check above, so only words are compared here.
+  const content = words(statement).filter((w) => !STOP.has(w) && !/^\d+$/.test(w));
   const required = content.filter((w) => !vocab.has(stem(w)));
   if (required.length === 0) return { ok: true };
   const found = required.filter((w) => quoteStems.has(stem(w)));
