@@ -1,33 +1,54 @@
 import { connection } from "next/server";
 import { analyze } from "@/lib/analyze";
 import { DEFAULT_MODEL } from "@/lib/model";
+import { SAMPLES } from "@/lib/samples";
+import { computeReview, itemState } from "@/lib/status";
 
 /**
- * Setup check for the deployment: is a model key configured, and does a tiny
- * review come back in model mode? Never returns the key itself.
+ * Setup check for the deployment: is a model key configured, and does a review
+ * come back in model mode? ?sample=bakery&reply=1 runs a built-in sample and
+ * shows how each item and slot was decided. Never returns the key itself.
  */
 export async function GET(request: Request) {
   await connection();
   const configured = Boolean(process.env.GEMINI_API_KEY);
   const model = process.env.GEMINI_MODEL || DEFAULT_MODEL;
-  const ping = new URL(request.url).searchParams.get("ping") === "1";
-  if (!ping || !configured) {
+  const params = new URL(request.url).searchParams;
+  const ping = params.get("ping") === "1";
+  const sample = SAMPLES.find((s) => s.id === params.get("sample"));
+  if ((!ping && !sample) || !configured) {
     return Response.json({ ok: true, modelConfigured: configured, model });
   }
+  const text = sample
+    ? params.get("reply") === "1" && sample.reply
+      ? `${sample.text}\n\nClient reply\n${sample.reply}`
+      : sample.text
+    : "We need a 3 page website for our cafe by 15 March 2027. Budget is ₹30,000.";
   const t0 = Date.now();
-  const a = await analyze("We need a 3 page website for our cafe by 15 March 2027. Budget is ₹30,000.", {
-    apiKey: process.env.GEMINI_API_KEY,
-    model,
-  });
-  return Response.json({
+  const a = await analyze(text, { apiKey: process.env.GEMINI_API_KEY, model });
+  const base = {
     ok: a.mode === "model",
     modelConfigured: configured,
-    model,
+    model: a.model ?? model,
     mode: a.mode,
     items: a.items.length,
     rejected: a.rejected.length,
     notices: a.notices,
     error: a.modelError,
     ms: Date.now() - t0,
+  };
+  if (!sample) return Response.json(base);
+  const r = computeReview(a.items, a.vague);
+  return Response.json({
+    ...base,
+    coverage: r.coverage,
+    readiness: r.readiness,
+    slots: r.slots.map((s) => `${s.id}: ${s.status}${s.reasons.length ? ` (${s.reasons.join("; ")})` : ""}`),
+    detail: a.items.map((i) => {
+      const st = itemState(i, a.vague);
+      return `${i.slot} | ${st.status}${st.tags.length ? ` [${st.tags.join(",")}]` : ""} | ${i.source} | ${i.statement} | "${i.quote}"${i.checks.length ? ` | ${i.checks.join("; ")}` : ""}`;
+    }),
+    vague: a.vague.map((v) => `${v.term} -> ${v.slot}`),
+    rejectedDetail: a.rejected.map((x) => `${x.statement} | "${x.quote}" | ${x.reason}`),
   });
 }
