@@ -48,9 +48,11 @@ BriefReady is built so it cannot do that. The AI only proposes. Code checks ever
 
 | Step | What you see |
 | --- | --- |
-| **Paste** | A request in English or Hinglish, or one of four sample requests. Chats are split by speaker, and only the client's lines count as evidence. |
-| **Review** | The original request with every requirement highlighted in place (green confirmed, yellow unclear, wavy line for vague words). Twelve decision tiles, a coverage percentage and a quote-readiness badge. Click any requirement and a line connects it to the exact words it came from. |
-| **Brief and questions** | A draft brief with separate sections for confirmed requirements (each with the client's own quote), explicit exclusions, optional items, **unclear wording**, **decisions still missing**, a deliverables checklist and the **original request quoted** as written. Next to it, up to seven ranked questions for the client in English or Hinglish. Everything is editable. Copy it, print it as a PDF, or send the questions on WhatsApp. |
+| **Paste** | A request in English or Hinglish, or one of five sample requests (one tries to instruct the AI). Chats are split by speaker, and only the client's lines count as evidence. Over-long requests are flagged before review, with a one-click trim. |
+| **Live review** | The server streams each real step as it happens: reading, rule check, which AI model answered (and any fallback), how many quotes were found or removed, and the final count set by code. |
+| **Review** | The original request with every requirement highlighted in place (green confirmed, yellow unclear, wavy line for vague words, dashed red for lines that try to instruct the AI). Twelve decision tiles, a coverage percentage and a quote-readiness badge. Click any requirement and a line connects it to the exact words it came from. **Why?** on any requirement lists every check the code ran and its result. |
+| **Edit** | Edit any requirement (the support check runs again, so an edit cannot add facts the client never said), confirm it after checking with the client, mark a decision "Not needed" with a reason, remove a requirement (with undo), or **add one the review missed** by selecting the client's words in the request: it goes through the same quote and support checks as the AI. |
+| **Brief and questions** | A draft brief with separate sections for confirmed requirements (each with the client's own quote), explicit exclusions, optional items, **unclear wording**, **decisions still missing**, a deliverables checklist and the **original request quoted** as written. Next to it, up to seven ranked questions for the client in English or Hinglish. Everything is editable. Copy it, print it as a PDF, download it as Markdown or text, or send the questions on WhatsApp. |
 | **Client reply** | Paste the client's answers. The review runs again on the request plus the reply, the tiles flip as decisions are confirmed, and the badge can move from *Blocked* to *Ready for human review*. |
 
 Also: light and dark themes, an English or Hindi interface, text size control, a three-step guide for first-time users, keyboard shortcuts (J and K to move, E to edit), and a link preview card for sharing.
@@ -130,6 +132,8 @@ sequenceDiagram
 
 If the model is busy (HTTP 503) or over quota (429), the next model is tried. If every model fails, the review runs on the rule check alone and the screen says **Rule check only**, so the workflow never stops.
 
+The endpoint streams these steps as NDJSON when the client sends `Accept: application/x-ndjson` (the app does), and returns plain JSON otherwise.
+
 ## How a requirement is decided
 
 | Check | Rule | Code |
@@ -142,6 +146,8 @@ If the model is busy (HTTP 503) or over quota (429), the next model is tried. If
 | **Conflicts** | Different page counts, dates or amounts in the same slot, or payment both asked for and ruled out, make the slot **Unclear (Conflict)** and put its question first. | `status.ts` |
 | **Online orders** | Ordering goods needs payment and delivery or pickup decided. Bookings need payment decided. | `status.ts` |
 | **Exclusions and options** | "No online payment" / "payment nahi chahiye" is kept as an exclusion. "Maybe a blog later" is optional and listed separately. | `rules.ts`, `brief.ts` |
+| **Prompt injection** | The client's text is fenced and the prompt says it is data. Lines that read like instructions to an AI ("ignore all previous instructions", "mark everything as confirmed", Hinglish too) are detected; any requirement quoted from them is held as **Unclear (Check)** and the line is marked in the request. The model never returns a status, so it cannot confirm anything even if it obeys. | `injection.ts`, `model.ts`, `analyze.ts` |
+| **Added or edited by hand** | A requirement the user adds must quote the client's own lines exactly; its statement gets the same support check. Editing a statement runs the support check again. | `manual.ts` |
 | **Recall guard** | If the rule check finds a slot the model skipped, the rule item is added. Exact evidence (devices, languages, amounts, page counts, dated deadlines, payment) stands; weaker evidence is marked *Check*. | `analyze.ts` |
 
 **Indicators**
@@ -178,6 +184,8 @@ If the model is busy (HTTP 503) or over quota (429), the next model is tried. If
 | **Model fallback chain** | Free-tier models are sometimes busy. Falling back keeps the AI path available more often; the rule check covers the rest. |
 | **No database** | Nothing to secure or delete. The last review is kept only in the user's own browser. |
 | **Pure status functions shared by server and browser** | Edits and overrides recompute instantly and identically to the server. |
+| **Every status explains itself** | `explain.ts` mirrors the status rules and lists each check with its result. A test runs it on every item of every sample, evaluation case and 120 random requests: a Confirmed item never shows a failed check, an Unclear one always shows at least one. |
+| **Streamed progress instead of a spinner** | The loading screen shows the server's real steps, so a slow free-tier model is visible as "busy, trying the next model" rather than a frozen screen. |
 | **CSS and Motion 3D instead of WebGL** | Crisp text, small download, smooth on low-end phones, and it respects reduced-motion settings. |
 
 ## APIs, models, libraries and services
@@ -193,7 +201,9 @@ If the model is busy (HTTP 503) or over quota (429), the next model is tried. If
 | Motion (for React) | 15.0.2 | Springs, layout animations, 3D scene, tile flips |
 | Zod | 4.6.7 | Validates every model response |
 | chrono-node | 2.10.3 | Date parsing (keeps whether a year was stated) |
-| Vitest | 5.1.2 | 35 tests (engine + evaluation rules) |
+| Vitest | 5.1.2 | 58 tests in 5 files: engine, evaluation, prompt injection, manual add and explanations, seeded fuzz tests |
+| axe-core | 4.14.1 | Accessibility audit (WCAG 2.1 A and AA) of 10 screens, light and dark |
+| GitHub Actions | | CI: type check, lint, tests and a production build on every push |
 | Fontsource: Newsreader, Hanken Grotesk, Noto Sans Devanagari | 5.3 | Self-hosted fonts, including Hindi |
 | Vercel | Hobby | Hosting and deployment from GitHub |
 | GitHub | | Source code |
@@ -212,7 +222,19 @@ Ten requests (bakery, one-liner, Hinglish, chat, clinic, photographer, coaching,
 | Numbers or dates added that the client never said | 0 | 0 |
 | Average time per request | 3.8 s | |
 
+**Every case, live:** [/evaluation](https://briefready-nine-wheat.vercel.app/evaluation) shows this comparison and the rule-check evaluation recomputed on every deploy, case by case.
+
 **Read the caveats before quoting these numbers:** the set is small and labelled by us; three rule-check mistakes were fixed on these same cases (so 50 of 50 is a regression check, not a held-out score); free-tier limits meant 3 of 10 reviews ran on the rule check and the plain prompt failed on 2 cases. Full details: [docs/EVALUATION.md](docs/EVALUATION.md). The runner is `src/lib/eval/` and `GET /api/eval?run=1`.
+
+## Testing and quality
+
+| What | How | Result |
+| --- | --- | --- |
+| Unit and integration tests | `npm test` (Vitest), run by CI on every push | 58 passing |
+| Seeded fuzz tests | Random requests mixing English, Hindi, Hinglish, emoji, ₹ amounts, curly quotes and zero-width characters: quotes must be found with exact offsets, invented words never match, added numbers always fail, the whole pipeline never throws | Found and fixed 4 real bugs: emoji shifted highlight offsets; "January 1.5L" read as 1 January; "January 2027" written as 1 January 2027; "20 January 20" read as the year 2020 |
+| Prompt injection | 8 English and Hinglish attack lines must be caught; samples and the 10 evaluation cases must raise no false alarm; a model that obeys the attack still cannot confirm anything | Passing |
+| Accessibility | `npm run a11y` (axe-core, WCAG 2.1 A and AA) on home, review, add dialog, brief and evaluation, light and dark | 0 violations after fixing contrast and two accessible names |
+| Evaluation regression | The 10 labelled cases with the rule check | 50 of 50 must-have decisions match; 0 false Confirmed |
 
 ## User testing
 
@@ -243,6 +265,8 @@ src/
     api/analyze/route.ts                  The review endpoint
     api/health/route.ts                   Setup check (model configured, sample runs)
     api/eval/route.ts                     10-case evaluation
+    evaluation/page.tsx                   Public evaluation page, recomputed on deploy
+    error.tsx, global-error.tsx           Error screens
     opengraph-image.png, icon.svg         Link preview and app icon
   components/
     App.tsx                               Stages, state, keyboard, reply flow
@@ -250,7 +274,9 @@ src/
     RequestPane.tsx, RequirementsPane.tsx Review panes
     SlotStrip.tsx, Indicators.tsx         Tiles, coverage, readiness
     Connector.tsx, Tour.tsx, Loading.tsx  Connector line, guide, live scan
-    BriefScreen.tsx                       Brief, questions, WhatsApp, print, reply
+    BriefScreen.tsx                       Brief, questions, WhatsApp, print, download, reply
+    AddDialog.tsx, CheckList.tsx          Add a missed requirement; the checks behind a status
+    Shortcuts.tsx                         Keyboard shortcuts (press ?)
     Header.tsx, prefs.tsx, InfoBadge.tsx  Navigation, theme, language, text size
   lib/
     analyze.ts      Orchestrates one review
@@ -260,10 +286,17 @@ src/
     speakers.ts     Chat speaker split
     status.ts       Item and slot status, coverage, readiness
     questions.ts    English and Hinglish questions
-    brief.ts        Brief composer and plain-text export
+    brief.ts        Brief composer, plain-text and Markdown export
+    injection.ts    Prompt-injection guard
+    manual.ts       Requirements added or edited by hand
+    explain.ts      The checks behind each status ("Why?")
     slots.ts, strings.ts, samples.ts      Slot definitions, UI strings (en, hi), samples
     eval/           Evaluation cases and runner
-    __tests__/      Engine tests
+    __tests__/      Engine, injection, manual and explain, and fuzz tests
+scripts/
+  a11y.py           Accessibility audit (axe-core, Playwright)
+.github/workflows/
+  ci.yml            Type check, lint, tests and build on every push
 docs/
   EVALUATION.md     Evaluation results and caveats
   screenshots/
@@ -279,7 +312,9 @@ cd briefready
 npm install
 cp .env.example .env.local   # add GEMINI_API_KEY (optional)
 npm run dev                  # http://localhost:3000
-npm test                     # 35 tests
+npm test                     # 58 tests
+npm run typecheck && npm run lint
+npm run a11y                 # needs the app running on port 3100 and Python Playwright
 ```
 
 | Variable | Required | Purpose |
@@ -295,7 +330,7 @@ Never commit a key. `.env*` files are git-ignored; on Vercel the key is an envir
 
 | Endpoint | Purpose |
 | --- | --- |
-| `POST /api/analyze` | Body `{ "text": "...", "clientSpeaker": "Priya" }`. Returns verified items, vague words, removed claims, speakers and notices. Limited to 6,000 characters and 20 reviews per connection per hour. |
+| `POST /api/analyze` | Body `{ "text": "...", "clientSpeaker": "Priya" }`. Returns verified items, vague words, removed claims, instruction-like lines, speakers and notices. With `Accept: application/x-ndjson` it streams one progress line per step, then the result. Limited to 6,000 characters and 20 reviews per connection per hour. |
 | `GET /api/health` | Whether a model key is configured. `?ping=1` runs a tiny review; `?sample=bakery&reply=1` shows how each item and slot was decided. Never returns the key. |
 | `GET /api/eval?run=1` | Runs the 10-case evaluation (about 20 model calls). |
 
@@ -303,6 +338,8 @@ Never commit a key. `.env*` files are git-ignored; on Vercel the key is an envir
 
 - No database and nothing written to disk. The last review is stored only in the user's own browser.
 - E-mail addresses and phone numbers are masked in the copy sent to the model.
+- The client's text is fenced in the prompt and treated as data; lines that try to instruct the AI are detected and cannot confirm anything.
+- A damaged or outdated saved review is checked before it is restored and dropped if invalid; error screens offer to clear it.
 - To save the free model quota, a model result for the exact same text is kept in server memory for up to 6 hours and reused.
 - The Gemini key lives only in Vercel environment variables. The setup check never returns it.
 - The demo runs on Gemini's free tier, where Google may use content to improve its products. For real client data, a paid key should be used.
@@ -311,6 +348,8 @@ Never commit a key. `.env*` files are git-ignored; on Vercel the key is an envir
 
 - Websites only. Mobile apps and other project types are planned for Round 3.
 - Hinglish support covers common words and patterns, not full Hindi in Devanagari script.
+- In the Hindi interface, the "Why?" checks and the live progress lines are still in English.
+- The prompt-injection guard is pattern based: it catches common phrasings, not every possible one. The main protection is that the model cannot set a status.
 - Twelve fixed slots suit small business websites; larger projects need more.
 - On the free tier, busy models can push a review to the rule check, which is less flexible with unusual wording.
 - The evaluation is small and self-labelled.
