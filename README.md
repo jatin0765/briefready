@@ -46,7 +46,7 @@ Next.js 16 (App Router, route handler on the Node.js runtime), React 19, TypeScr
 
 ## Privacy
 
-No database. A request is sent to the server only to run the review, and e-mail addresses and phone numbers are masked in the copy sent to the model. The last review is kept in your own browser (localStorage) so a refresh does not lose it.
+No database and nothing written to disk. A request is sent to the server only to run the review, and e-mail addresses and phone numbers are masked in the copy sent to the model. To save the free model quota, a model result for the exact same text is kept in server memory for up to 6 hours and reused (for example when the sample buttons are clicked again). The last review is kept in your own browser (localStorage) so a refresh does not lose it.
 
 ## AI use disclosure
 

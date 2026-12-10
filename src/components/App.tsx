@@ -423,7 +423,7 @@ export function App() {
             <footer className="border-t border-rule/70">
               <div className="mx-auto flex w-full max-w-[1280px] flex-wrap items-center gap-x-5 gap-y-1 px-5 py-4 text-[12px] text-ink-3 sm:px-8">
                 <span>BriefReady, built for CodeEncoders India 2026 by Team Cache Me Out.</span>
-                <span>Requests are processed for the review and not stored on our server.</span>
+                <span>No database: a request is only held briefly in server memory to reuse identical reviews.</span>
                 {REPO_URL && (
                   <a className="underline underline-offset-4 hover:text-ink" href={REPO_URL} target="_blank" rel="noreferrer">
                     Source code
