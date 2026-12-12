@@ -4,6 +4,8 @@
 
 [![CI](https://github.com/jatin0765/briefready/actions/workflows/ci.yml/badge.svg)](https://github.com/jatin0765/briefready/actions/workflows/ci.yml)
 
+Project PDF (Round 2): [docs/CacheMeOut_BriefReady_Round2.pdf](docs/CacheMeOut_BriefReady_Round2.pdf)
+
 BriefReady turns a vague client request for a website into a draft brief you can quote from. Paste an email, a WhatsApp chat or call notes, in English or Hinglish. BriefReady separates what the client **confirmed** from what is **unclear** or **missing**, checks every requirement against the client's exact words, and writes the questions to send back.
 
 **Live app:** **https://briefready-nine-wheat.vercel.app**. No sign-in. Click a sample request to try it in two clicks.
@@ -246,7 +248,25 @@ Ten requests (bakery, one-liner, Hinglish, chat, clinic, photographer, coaching,
 
 ## User testing
 
-Planned for 12 December 2026 with 5 to 6 people (fixed tasks and a short feedback form). Results, including what we changed because of them, will be added here. If testing does not happen, this section will say so.
+**6 people tested the live app on 11 December 2026** (Google Form with three fixed tasks, then a short questionnaire). Who they were: 4 students (computer science or IT), 1 freelance web developer, 1 person at a web agency or IT company. 3 used a phone and 3 a laptop. 2 had often received vague client requests and 4 sometimes.
+
+Tasks: run the bakery sample and press Review; find one Unclear requirement and open its “Why?”; edit one item, open the brief and copy it. Optional: select client words and add a requirement.
+
+| Question | Result (6 responses) |
+|---|---|
+| Finished the three tasks without help | 5 of 6 (one finished two of three and did not say where they stopped) |
+| Tried the optional “Add requirement” task | 5 of 6 tried it and it worked; 1 skipped it |
+| Ease of use (1 to 5) | average 4.3 (scores 4, 3, 4, 5, 5, 5) |
+| Difference between Confirmed, Unclear and Missing clear | Yes, 6 of 6 |
+| Seeing the client's exact words helped | Yes, 6 of 6 |
+| “Why?” explanation useful | Yes 5, somewhat 1 |
+| Trust in the brief and questions (1 to 5) | average 4.7 |
+| Likely to use for a real project (1 to 5) | 5 from all 6 |
+
+What they said (only people who agreed to be quoted, without names): “it is good to go” (student); “it was very pleasing for me” (web agency). Asked what they would change, 4 said nothing and 2 suggested a more polished or more realistic UI.
+
+**How to read this.** Six people is a small group, mostly students, and the answers are self-reported and generous, so this is a usability check, not proof. Nobody reported a blocking problem, so no change was made because of it. The UI suggestion is noted for the next round. The raw responses are not published because they contain personal data.
+
 
 ## Screenshots
 
