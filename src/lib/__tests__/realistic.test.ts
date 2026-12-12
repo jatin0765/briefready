@@ -49,6 +49,16 @@ describe("one quote that holds both a vague word and its reference (AI mode, 11 
   });
 });
 
+describe("deadline conflicts", () => {
+  test("same day, two different years is a conflict", async () => {
+    const a = await analyze("We need a website for our shop. Launch on 15 February 2026. Actually launch on 15 February 2027.", { now: NOW });
+    const r = computeReview(a.items, a.vague);
+    const d = r.slots.find((s) => s.id === "deadline")!;
+    expect(d.status).not.toBe("confirmed");
+    expect(d.reasons.join(" ")).toMatch(/Different dates/);
+  });
+});
+
 describe("long restaurant e-mail (rule check)", () => {
   test("describing today's broken site is not an exclusion", async () => {
     const a = await analyze(EMAIL, { now: NOW });

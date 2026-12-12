@@ -13,6 +13,11 @@ export async function GET(request: Request) {
   if (params.get("run") !== "1") {
     return Response.json({ info: "Add ?run=1 to run the 10-case evaluation (about 20 model calls)." });
   }
+  // Each run makes about 20 paid or quota-limited model calls, so it is not public: it needs EVAL_TOKEN.
+  const token = process.env.EVAL_TOKEN;
+  if (!token || params.get("token") !== token) {
+    return Response.json({ error: "Disabled. Set EVAL_TOKEN on the server and pass ?token= to run the live evaluation." }, { status: 403 });
+  }
   const t0 = Date.now();
   const out = await runEval({
     apiKey: process.env.GEMINI_API_KEY,

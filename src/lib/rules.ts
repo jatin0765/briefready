@@ -178,8 +178,7 @@ const RULES: SlotRule[] = [
     test: (c) =>
       DELIVERABLE.test(c.text) &&
       (BUSINESS.test(c.text) || PURPOSE.test(c.text)) &&
-      // A page list or a design line belongs to those decisions, not to the goal.
-      extractValues(c.text).pageNames.length < 2 &&
+      // A design or "should have" line belongs to those decisions, not to the goal.
       !/(?<![\p{L}])(?:should have|must have|design|look and feel|feel|colou?rs?|logo)(?![\p{L}])/iu.test(c.text),
   },
   {

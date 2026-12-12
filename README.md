@@ -211,7 +211,7 @@ The endpoint streams these steps as NDJSON when the client sends `Accept: applic
 | Motion (for React) | 15.0.2 | Springs, layout animations, 3D scene, tile flips |
 | Zod | 4.6.7 | Validates every model response |
 | chrono-node | 2.10.3 | Date parsing (keeps whether a year was stated) |
-| Vitest | 5.1.2 | 76 tests in 8 files: engine, evaluation, prompt injection, manual add and explanations, model cool-down, second provider, seeded fuzz tests |
+| Vitest | 5.1.2 | 77 tests in 8 files: engine, evaluation, prompt injection, manual add and explanations, model cool-down, second provider, seeded fuzz tests |
 | axe-core | 4.14.1 | Accessibility audit (WCAG 2.1 A and AA) of 10 screens, light and dark |
 | GitHub Actions | | CI: type check, lint, tests and a production build on every push |
 | Fontsource: Newsreader, Hanken Grotesk, Noto Sans Devanagari | 5.3 | Self-hosted fonts, including Hindi |
@@ -234,13 +234,13 @@ Ten requests (bakery, one-liner, Hinglish, chat, clinic, photographer, coaching,
 
 **Every case, live:** [/evaluation](https://briefready-nine-wheat.vercel.app/evaluation) shows this comparison and the rule-check evaluation recomputed on every deploy, case by case.
 
-**Read the caveats before quoting these numbers:** the set is small and labelled by us; three rule-check mistakes were fixed on these same cases (so 50 of 50 is a regression check, not a held-out score); free-tier limits meant 3 of 10 reviews ran on the rule check and the plain prompt failed on 2 cases. Full details: [docs/EVALUATION.md](docs/EVALUATION.md). The runner is `src/lib/eval/` and `GET /api/eval?run=1`.
+**Read the caveats before quoting these numbers:** the set is small and labelled by us; three rule-check mistakes were fixed on these same cases (so 50 of 50 is a regression check, not a held-out score); free-tier limits meant 3 of 10 reviews ran on the rule check and the plain prompt failed on 2 cases. Full details: [docs/EVALUATION.md](docs/EVALUATION.md). The runner is `src/lib/eval/` and `GET /api/eval?run=1&token=...` (locked: needs `EVAL_TOKEN` on the server, because each run makes about 20 model calls).
 
 ## Testing and quality
 
 | What | How | Result |
 | --- | --- | --- |
-| Unit and integration tests | `npm test` (Vitest), run by CI on every push | 76 passing |
+| Unit and integration tests | `npm test` (Vitest), run by CI on every push | 77 passing |
 | Seeded fuzz tests | Random requests mixing English, Hindi, Hinglish, emoji, ₹ amounts, curly quotes and zero-width characters: quotes must be found with exact offsets, invented words never match, added numbers always fail, the whole pipeline never throws | Found and fixed 4 real bugs: emoji shifted highlight offsets; "January 1.5L" read as 1 January; "January 2027" written as 1 January 2027; "20 January 20" read as the year 2020 |
 | Prompt injection | 8 English and Hinglish attack lines must be caught; samples and the 10 evaluation cases must raise no false alarm; a model that obeys the attack still cannot confirm anything | Passing |
 | Accessibility | `npm run a11y` (axe-core, WCAG 2.1 A and AA) on home, review, add dialog, brief and evaluation, light and dark | 0 violations after fixing contrast and two accessible names |
@@ -340,7 +340,7 @@ cd briefready
 npm install
 cp .env.example .env.local   # add GEMINI_API_KEY (optional)
 npm run dev                  # http://localhost:3000
-npm test                     # 76 tests
+npm test                     # 77 tests
 npm run typecheck && npm run lint
 npm run a11y                 # needs the app running on port 3100 and Python Playwright
 ```
@@ -362,7 +362,7 @@ Never commit a key. `.env*` files are git-ignored; on Vercel the key is an envir
 | --- | --- |
 | `POST /api/analyze` | Body `{ "text": "...", "clientSpeaker": "Priya" }`. Returns verified items, vague words, removed claims, instruction-like lines, speakers and notices. With `Accept: application/x-ndjson` it streams one progress line per step, then the result. Limited to 6,000 characters and 20 reviews per connection per hour. |
 | `GET /api/health` | Whether a model key is configured. `?ping=1` runs a tiny review; `?ping=1&provider=fallback` tests the second provider alone; `?sample=bakery&reply=1` shows how each item and slot was decided. Lists models cooling down after quota errors. Never returns a key. |
-| `GET /api/eval?run=1` | Runs the 10-case evaluation (about 20 model calls). |
+| `GET /api/eval?run=1&token=...` | Runs the 10-case evaluation (about 20 model calls). Disabled unless `EVAL_TOKEN` is set on the server. |
 
 ## Privacy and security
 

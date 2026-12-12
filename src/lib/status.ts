@@ -1,4 +1,4 @@
-import { formatDayMonth, formatINR } from "./format";
+import { formatDate, formatDayMonth, formatINR } from "./format";
 import { buildQuestions, slotQuestion } from "./questions";
 import { SLOTS } from "./slots";
 import type { Item, Overrides, Review, SlotId, SlotState, SlotTag, VagueHit } from "./types";
@@ -72,6 +72,10 @@ function conflicts(slot: SlotId, items: Item[]): string | null {
       const labels = [...new Set(inc.flatMap((i) => i.values.dates.map((d) => formatDayMonth(d.iso))))];
       return `Different dates: ${labels.join(" and ")}`;
     }
+    // Same day and month, but the client wrote two different years ("15 February 2026" and "15 February 2027").
+    const dated = inc.flatMap((i) => i.values.dates.filter((d) => d.hasYear && d.hasDay !== false));
+    const years = [...new Set(dated.map((d) => d.iso))];
+    if (years.length > 1) return `Different dates: ${years.map((iso) => formatDate(iso)).join(" and ")}`;
   }
   if (slot === "budget") {
     const singles = inc.filter((i) => i.values.amounts.length === 1).map((i) => i.values.amounts[0]);

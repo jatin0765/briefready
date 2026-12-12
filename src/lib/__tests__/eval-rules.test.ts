@@ -7,5 +7,5 @@ test("rule-only evaluation on the 10 labelled cases", async () => {
   const out = await runEval({ withPlain: false });
   expect(out.briefready.falseConfirmed).toBe(0);
   expect(out.briefready.inventedNumbersInBrief).toBe(0);
-  expect(out.briefready.p1Correct).toBeGreaterThanOrEqual(48);
+  expect(out.briefready.p1Correct).toBe(50);
 });
