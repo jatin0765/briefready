@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/jatin0765/briefready/actions/workflows/ci.yml/badge.svg)](https://github.com/jatin0765/briefready/actions/workflows/ci.yml)
 
-Project PDF (Round 2): [docs/CacheMeOut_BriefReady_Round2.pdf](docs/CacheMeOut_BriefReady_Round2.pdf)
+Project PDF (Round 2): [opens in the browser](https://briefready-nine-wheat.vercel.app/CacheMeOut_BriefReady_Round2.pdf) · [copy in this repo](docs/CacheMeOut_BriefReady_Round2.pdf)
 
 BriefReady turns a vague client request for a website into a draft brief you can quote from. Paste an email, a WhatsApp chat or call notes, in English or Hinglish. BriefReady separates what the client **confirmed** from what is **unclear** or **missing**, checks every requirement against the client's exact words, and writes the questions to send back.
 
