@@ -66,6 +66,13 @@ function supportLines(item: Item, lines: CheckLine[]) {
       detail: (sup.numbers.missing.length ? sup.numbers.missing : sup.numbers.checked).map((n) => n.toLocaleString("en-IN")).join(", "),
     });
   }
+  if (sup.concepts.checked.length) {
+    lines.push({
+      result: sup.concepts.missing.length ? "fail" : "pass",
+      label: sup.concepts.missing.length ? "The statement names a feature the quote never mentions" : "Every feature named in the statement is in the quote",
+      detail: (sup.concepts.missing.length ? sup.concepts.missing : sup.concepts.checked).join(", "),
+    });
+  }
   if (sup.words.required) {
     const pct = Math.round((sup.words.found / sup.words.required) * 100);
     const pass = sup.words.found / sup.words.required >= SUPPORT_RATIO;

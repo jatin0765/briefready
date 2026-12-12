@@ -244,3 +244,27 @@ test("recall guard: an exact device rule stands when the model skips the slot", 
   const r = computeReview(a.items, a.vague);
   expect(r.slots.find((s) => s.id === "devices")!.status).toBe("confirmed");
 });
+
+describe("support check: a feature named in the statement must be in the quote", () => {
+  test("slot vocabulary cannot smuggle in a feature", () => {
+    for (const [statement, quote] of [
+      ["Online payment", "We need a website."],
+      ["Booking system", "We need a website for our shop."],
+      ["Customers can order online", "We need a website."],
+      ["Login for members", "We need a website."],
+    ] as const) {
+      expect(supportCheck(statement, quote, "features").ok, statement).toBe(false);
+    }
+  });
+
+  test("legitimate paraphrases of the same feature still pass", () => {
+    for (const [statement, quote] of [
+      ["Online payment", "Customers should be able to pay online."],
+      ["Customers can book a table online", "Customers should be able to reserve a table"],
+      ["Patients can book appointments online and pay at the clinic", "Patients should be able to book appointments online and pay at the clinic."],
+      ["Contact form", "A contact form with name and phone"],
+    ] as const) {
+      expect(supportCheck(statement, quote, "features").ok, statement).toBe(true);
+    }
+  });
+});

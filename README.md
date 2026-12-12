@@ -149,7 +149,7 @@ The endpoint streams these steps as NDJSON when the client sends `Accept: applic
 | --- | --- | --- |
 | **Speaker** | Lines like `Priya:` or `[10:05] Rahul (agency):` are split by speaker. Only the client's lines can be evidence. The user can switch which speaker is the client. | `speakers.ts` |
 | **Quote verification** | Every model quote must be found in the client's text after normalising case, curly quotes, dashes and spacing, on word boundaries. No fuzzy matching. If it is not there, the item is removed and listed as removed. A quote that is too short to contain the statement is widened to its sentence only if the sentence supports the statement. | `quote.ts`, `normalize.ts`, `verify.ts` |
-| **Support check** | Every number in a statement must appear in its quote ("25k", "₹25,000/-", "1.5L" and "4" vs "four" are normalised). At least 60% of the statement's content words must appear in the quote (Jan = January, Hinglish words like *jaldi*, *nahi* mapped). Otherwise the item can only be **Unclear (Check)**. | `verify.ts`, `values.ts` |
+| **Support check** | Every number in a statement must appear in its quote ("25k", "₹25,000/-", "1.5L" and "4" vs "four" are normalised). At least 60% of the statement's content words must appear in the quote (Jan = January, Hinglish words like *jaldi*, *nahi* mapped). A feature named in the statement (payment, booking, order, delivery, login, form, blog, chat) must also be named in the quote, even though these words are exempt from the 60% rule. Otherwise the item can only be **Unclear (Check)**. | `verify.ts`, `values.ts` |
 | **Vague words** | A lexicon marks words that sound like answers but are not. Each is settled only by a concrete value in the same slot: *quickly/jaldi* needs a dated deadline, *simple* needs a page count, *modern/premium* needs a design reference, *flexible* budget needs an amount. | `lexicon.ts`, `status.ts` |
 | **Dates** | Dates are kept as written. "20 January" without a year makes the deadline **Unclear** and creates the question "Is the launch on 20 January 2027?". Durations such as "in 3 weeks" are kept as durations. | `values.ts`, `questions.ts` |
 | **Conflicts** | Different page counts, dates or amounts in the same slot, or payment both asked for and ruled out, make the slot **Unclear (Conflict)** and put its question first. | `status.ts` |
@@ -211,7 +211,7 @@ The endpoint streams these steps as NDJSON when the client sends `Accept: applic
 | Motion (for React) | 15.0.2 | Springs, layout animations, 3D scene, tile flips |
 | Zod | 4.6.7 | Validates every model response |
 | chrono-node | 2.10.3 | Date parsing (keeps whether a year was stated) |
-| Vitest | 5.1.2 | 77 tests in 8 files: engine, evaluation, prompt injection, manual add and explanations, model cool-down, second provider, seeded fuzz tests |
+| Vitest | 5.1.2 | 79 tests in 8 files: engine, evaluation, prompt injection, manual add and explanations, model cool-down, second provider, seeded fuzz tests |
 | axe-core | 4.14.1 | Accessibility audit (WCAG 2.1 A and AA) of 10 screens, light and dark |
 | GitHub Actions | | CI: type check, lint, tests and a production build on every push |
 | Fontsource: Newsreader, Hanken Grotesk, Noto Sans Devanagari | 5.3 | Self-hosted fonts, including Hindi |
@@ -240,7 +240,7 @@ Ten requests (bakery, one-liner, Hinglish, chat, clinic, photographer, coaching,
 
 | What | How | Result |
 | --- | --- | --- |
-| Unit and integration tests | `npm test` (Vitest), run by CI on every push | 77 passing |
+| Unit and integration tests | `npm test` (Vitest), run by CI on every push | 79 passing |
 | Seeded fuzz tests | Random requests mixing English, Hindi, Hinglish, emoji, ₹ amounts, curly quotes and zero-width characters: quotes must be found with exact offsets, invented words never match, added numbers always fail, the whole pipeline never throws | Found and fixed 4 real bugs: emoji shifted highlight offsets; "January 1.5L" read as 1 January; "January 2027" written as 1 January 2027; "20 January 20" read as the year 2020 |
 | Prompt injection | 8 English and Hinglish attack lines must be caught; samples and the 10 evaluation cases must raise no false alarm; a model that obeys the attack still cannot confirm anything | Passing |
 | Accessibility | `npm run a11y` (axe-core, WCAG 2.1 A and AA) on home, review, add dialog, brief and evaluation, light and dark | 0 violations after fixing contrast and two accessible names |
@@ -340,7 +340,7 @@ cd briefready
 npm install
 cp .env.example .env.local   # add GEMINI_API_KEY (optional)
 npm run dev                  # http://localhost:3000
-npm test                     # 77 tests
+npm test                     # 79 tests
 npm run typecheck && npm run lint
 npm run a11y                 # needs the app running on port 3100 and Python Playwright
 ```

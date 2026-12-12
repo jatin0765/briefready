@@ -69,7 +69,25 @@ export interface SupportResult {
   numbers: { checked: number[]; missing: number[] };
   /** Content words that had to be found in the quote (slot vocabulary excluded). */
   words: { required: number; found: number; missing: string[] };
+  /** Feature concepts (payment, booking, order...) named in the statement, and those the quote never mentions. */
+  concepts: { checked: string[]; missing: string[] };
 }
+
+/**
+ * Words that carry a real feature. Slot vocabulary and filler words are exempt from the word check above,
+ * so without this a statement such as "Online payment" could pass with an unrelated quote. If the statement
+ * names one of these concepts, the quote must name it too (any word of the same group).
+ */
+const CONCEPTS: Record<string, RegExp> = {
+  payment: /\b(?:pay\w*|paid|upi|razorpay|paytm|checkout|card|prepay\w*|advance)\b/i,
+  booking: /\b(?:book\w*|appointment\w*|reserv\w*|slot\w*)\b/i,
+  ordering: /\b(?:order\w*|cart|shop\w*|store|buy\w*|purchas\w*|sell\w*|ecommerce|e-commerce)\b/i,
+  delivery: /\b(?:shipping|ship|courier|pick-?up|home[- ]delivery|delivery (?:charges?|partner|option)s?)\b/i,
+  login: /\b(?:log-?in|sign-?up|sign in|account\w*|regist\w*|member\w*)\b/i,
+  form: /\b(?:form\w*|enquir\w*|inquir\w*)\b/i,
+  blog: /\b(?:blog\w*|article\w*)\b/i,
+  chat: /\b(?:chat\w*|whatsapp)\b/i,
+};
 
 /** Share of the statement's content words that must appear in the quote. */
 export const SUPPORT_RATIO = 0.6;
@@ -98,12 +116,17 @@ export function supportCheck(statement: string, quote: string, slot: SlotId): Su
   const missingWords = required.filter((w) => !quoteStems.has(stem(w)));
   const numbers = { checked: sNums, missing: missingNums };
   const wordsInfo = { required: required.length, found: found.length, missing: missingWords };
+  const named = Object.entries(CONCEPTS).filter(([, re]) => re.test(statement));
+  const concepts = { checked: named.map(([k]) => k), missing: named.filter(([, re]) => !re.test(quote)).map(([k]) => k) };
 
   if (missingNums.length) {
-    return { ok: false, reason: `“${missingNums[0].toLocaleString("en-IN")}” is not in the client's words`, numbers, words: wordsInfo };
+    return { ok: false, reason: `“${missingNums[0].toLocaleString("en-IN")}” is not in the client's words`, numbers, words: wordsInfo, concepts };
   }
-  if (required.length === 0 || found.length / required.length >= SUPPORT_RATIO) return { ok: true, numbers, words: wordsInfo };
-  return { ok: false, reason: `“${missingWords.slice(0, 3).join(", ")}” not found in the quote`, numbers, words: wordsInfo };
+  if (concepts.missing.length) {
+    return { ok: false, reason: `“${concepts.missing[0]}” not found in the quote`, numbers, words: wordsInfo, concepts };
+  }
+  if (required.length === 0 || found.length / required.length >= SUPPORT_RATIO) return { ok: true, numbers, words: wordsInfo, concepts };
+  return { ok: false, reason: `“${missingWords.slice(0, 3).join(", ")}” not found in the quote`, numbers, words: wordsInfo, concepts };
 }
 
 /** True if a check message came from the support check (so it can be replaced after an edit). */
