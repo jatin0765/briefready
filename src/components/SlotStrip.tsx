@@ -32,7 +32,7 @@ export function SlotStrip({
   ];
   let index = 0;
   return (
-    <div data-tour="slots" className="grid gap-x-5 gap-y-3 md:grid-cols-[5fr_4fr_3fr]" role="list" aria-label="12 decisions a website quote depends on">
+    <div data-tour="slots" className="grid gap-x-5 gap-y-3 md:grid-cols-[5fr_4fr_3fr]" role="list" aria-label={`${review.slots.length} decisions the quote depends on`}>
       {groups.map((g) => {
         const slots = review.slots.filter((s) => s.priority === g.p);
         return (

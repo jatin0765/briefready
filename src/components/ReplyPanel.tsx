@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
+import { useState } from "react";
 import type { DecisionState, Decisions, HistoryEntry, Reconciliation, ReplyAnswer } from "@/lib/reconcile";
 import { questionIn } from "@/lib/questions";
 import type { SlotStatus } from "@/lib/types";
@@ -132,6 +133,10 @@ export function ReplyPanel({
   const conflicts = rec.answers.filter((a) => a.kind === "conflict").length;
   const waiting = rec.answers.filter((a) => !decisions[a.id]).length;
   const acceptable = rec.answers.filter((a) => a.kind !== "conflict" && !decisions[a.id]).length;
+  // Once every answer is decided, the list folds to one line so the review is back in view.
+  const [expanded, setExpanded] = useState(false);
+  const allDone = rec.answers.length > 0 && waiting === 0;
+  const showList = !allDone || expanded;
   const time = (ms: number) => new Date(ms).toLocaleTimeString(lang === "hi" ? "hi-IN" : "en-IN", { hour: "2-digit", minute: "2-digit" });
 
   return (
@@ -169,9 +174,17 @@ export function ReplyPanel({
         )}
       </div>
 
+      {allDone && (
+        <div className="flex flex-wrap items-center gap-3 border-b border-rule-2 bg-mint-2/40 px-5 py-2.5 text-[13.5px] text-ink-2">
+          <span>{t("rcAllDecided")}</span>
+          <button onClick={() => setExpanded((x) => !x)} aria-expanded={expanded} className="font-medium text-ink underline decoration-rule underline-offset-4">
+            {expanded ? t("rcHideAnswers") : t("rcShowAnswers")}
+          </button>
+        </div>
+      )}
       {rec.answers.length === 0 ? (
         <p className="px-5 py-4 text-[14px] text-ink-2">{t("rcNothing")}</p>
-      ) : (
+      ) : !showList ? null : (
         <ul className="divide-y divide-rule-2">
           {rec.answers.map((a) => (
             <AnswerRow key={a.id} a={a} state={decisions[a.id]} onDecide={onDecide} onShow={onShow} />

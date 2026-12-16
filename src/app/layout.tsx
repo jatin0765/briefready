@@ -9,10 +9,10 @@ import { THEME_SCRIPT } from "@/lib/theme-script";
 export const metadata: Metadata = {
   title: "BriefReady: know what the client actually asked for",
   description:
-    "Paste a client's website request. BriefReady separates what the client confirmed from what is unclear or missing, checks every requirement against their exact words, and drafts the brief and the questions to send back.",
+    "Paste a client's request for a website, an app or an online store. BriefReady separates what the client confirmed from what is unclear or missing, checks every requirement against their exact words, and drafts the brief and the questions to send back.",
   openGraph: {
     title: "BriefReady: know what the client actually asked for",
-    description: "Turn a vague website request into a verified brief and the questions to send back. English and Hinglish.",
+    description: "Turn a vague client request into a verified brief and the questions to send back. English, Hinglish and Hindi.",
     type: "website",
   },
 };
