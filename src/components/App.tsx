@@ -6,6 +6,8 @@ import { composeBrief } from "@/lib/brief";
 import { applyEdit, guessSlot } from "@/lib/manual";
 import { SAMPLES } from "@/lib/samples";
 import { computeReview } from "@/lib/status";
+import { effectiveItems, historyNote, reconcile, REPLY_MARK, replyStartOf, type DecisionState, type Decisions, type HistoryEntry, type ReplyAnswer } from "@/lib/reconcile";
+import { ReplyPanel } from "./ReplyPanel";
 import type { Analysis, Item, Overrides, Progress, Review, SlotId } from "@/lib/types";
 import { AddDialog, type AddDraft } from "./AddDialog";
 import { BriefScreen } from "./BriefScreen";
@@ -25,7 +27,6 @@ import { Chip, IconBack, IconSpark, Toast, type ToastAction } from "./ui";
 
 const STORE_KEY = "briefready:v1";
 const TOUR_KEY = "briefready:toured";
-const REPLY_MARK = "\n\nClient reply\n";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -96,6 +97,8 @@ function AppInner() {
   const [toastAction, setToastAction] = useState<ToastAction | null>(null);
   const [addDraft, setAddDraft] = useState<AddDraft | null>(null);
   const [removedKeys, setRemovedKeys] = useState<string[]>([]);
+  const [decisions, setDecisions] = useState<Decisions>({});
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [offline, setOffline] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
@@ -156,6 +159,9 @@ function AppInner() {
           setItems(s.items);
           setOverrides(s.overrides ?? { na: {} });
           setRemovedKeys(Array.isArray(s.removedKeys) ? s.removedKeys : []);
+          const sx = s as { decisions?: unknown; history?: unknown };
+          if (sx.decisions && typeof sx.decisions === "object") setDecisions(sx.decisions as Decisions);
+          if (Array.isArray(sx.history)) setHistory(sx.history as HistoryEntry[]);
           setStage(s.stage === "brief" ? "brief" : "review");
         }
       }
@@ -174,14 +180,17 @@ function AppInner() {
     if (!restored || stage === "loading") return;
     try {
       if (!analysis) localStorage.removeItem(STORE_KEY);
-      else localStorage.setItem(STORE_KEY, JSON.stringify({ text, baseText, reply, analysis, items, overrides, stage, removedKeys }));
+      else localStorage.setItem(STORE_KEY, JSON.stringify({ text, baseText, reply, analysis, items, overrides, stage, removedKeys, decisions, history }));
     } catch {
       /* storage full or blocked */
     }
-  }, [restored, stage, text, baseText, reply, analysis, items, overrides, removedKeys]);
+  }, [restored, stage, text, baseText, reply, analysis, items, overrides, removedKeys, decisions, history]);
 
-  const review = useMemo(() => (analysis ? computeReview(items, analysis.vague, overrides) : null), [analysis, items, overrides]);
-  const brief = useMemo(() => (analysis && review ? composeBrief(items, analysis.vague, review, analysis.text) : null), [analysis, items, review]);
+  // Reply answers wait for the user's decision before they reach the review.
+  const rec = useMemo(() => (analysis ? reconcile(analysis.text, items, analysis.vague, overrides) : null), [analysis, items, overrides]);
+  const shown = useMemo(() => effectiveItems(items, rec, decisions), [items, rec, decisions]);
+  const review = useMemo(() => (analysis ? computeReview(shown, analysis.vague, overrides) : null), [analysis, shown, overrides]);
+  const brief = useMemo(() => (analysis && review ? composeBrief(shown, analysis.vague, review, analysis.text) : null), [analysis, shown, review]);
 
   // First review in this browser: show the three-step guide once.
   useEffect(() => {
@@ -272,7 +281,7 @@ function AppInner() {
           setRemovedKeys([]);
         }
 
-        if (opts.keepEdits && before) {
+        if (opts.keepEdits && before && replyStartOf(full) === null) {
           const after = computeReview(next, a.vague, nextOverrides);
           const ch = new Set<SlotId>(after.slots.filter((s) => s.status === "confirmed" && before.get(s.id) !== "confirmed").map((s) => s.id));
           setChanged(ch);
@@ -304,21 +313,64 @@ function AppInner() {
   const startNew = (tx: string) => {
     setBaseText(tx);
     setReply("");
+    setDecisions({});
+    setHistory([]);
     void run(tx);
   };
 
   const addReply = (r: string) => {
     const base = baseText || text;
     setReply(r);
+    setDecisions({});
+    setHistory((h) => [...h, { at: Date.now(), answerId: "", slot: "goal", action: "reply", note: t("rcNewReply") }]);
     const full = `${base}${REPLY_MARK}${r.trim()}`;
     setText(full);
     void run(full, { keepEdits: true, fromStage: "brief", clientSpeaker: analysis?.clientSpeaker });
+  };
+
+  const flash = (slots: SlotId[]) => {
+    setChanged(new Set(slots));
+    setTimeout(() => setChanged(new Set()), 4000);
+  };
+
+  // Accept, reject or undo one reply answer. Clicking the same choice twice does nothing.
+  const decide = (id: string, st: DecisionState | null) => {
+    const a = rec?.answers.find((x) => x.id === id);
+    if (!a || (decisions[id] ?? null) === st) return;
+    setDecisions((d) => {
+      const n = { ...d };
+      if (st) n[id] = st;
+      else delete n[id];
+      return n;
+    });
+    const action = st ?? "undone";
+    setHistory((h) => [...h, { at: Date.now(), answerId: id, slot: a.slot, action, note: historyNote(a, action) }]);
+    if (st === "accepted") flash([a.slot]);
+  };
+
+  const acceptAll = () => {
+    if (!rec) return;
+    const todo = rec.answers.filter((a) => a.kind !== "conflict" && !decisions[a.id]);
+    if (!todo.length) return;
+    setDecisions((d) => ({ ...d, ...Object.fromEntries(todo.map((a) => [a.id, "accepted" as const])) }));
+    const now = Date.now();
+    setHistory((h) => [...h, ...todo.map((a) => ({ at: now, answerId: a.id, slot: a.slot, action: "accepted" as const, note: historyNote(a, "accepted") }))]);
+    flash(todo.map((a) => a.slot));
+  };
+
+  const showAnswer = (a: ReplyAnswer) => {
+    setActiveSlot(a.slot);
+    setTab("requirements");
+    setSelected(review?.slots.find((s) => s.id === a.slot)?.items[0]?.id ?? null);
+    document.getElementById("workspace")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const resetAll = () => {
     setText("");
     setBaseText("");
     setReply("");
+    setDecisions({});
+    setHistory([]);
     setAnalysis(null);
     setItems([]);
     setStage("paste");
@@ -456,6 +508,8 @@ function AppInner() {
                       />
                     </div>
 
+                    {rec && <ReplyPanel rec={rec} decisions={decisions} history={history} onDecide={decide} onAcceptAll={acceptAll} onShow={showAnswer} />}
+
                     {(analysis.notices.length > 0 || analysis.rejected.length > 0 || analysis.insufficient) && (
                       <div className="mt-5 space-y-2">
                         {analysis.notices.map((n) => (
@@ -512,12 +566,12 @@ function AppInner() {
                       </div>
                     </div>
 
-                    <div className="mt-5 grid gap-6 lg:mt-6 lg:grid-cols-12 lg:items-start">
+                    <div id="workspace" className="mt-5 grid scroll-mt-20 gap-6 lg:mt-6 lg:grid-cols-12 lg:items-start">
                       <div className={`flex flex-col gap-6 lg:sticky lg:top-[84px] lg:col-span-6 ${tab === "requirements" ? "hidden lg:flex" : ""}`}>
                         <div className={tab === "questions" ? "hidden lg:block" : ""}>
                           <RequestPane
                             analysis={analysis}
-                            items={items}
+                            items={shown}
                             selected={selected}
                             hovered={hovered}
                             onSelect={(id) => {

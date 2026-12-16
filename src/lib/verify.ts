@@ -73,6 +73,11 @@ export interface SupportResult {
   concepts: { checked: string[]; missing: string[] };
 }
 
+/** Feature concepts (payment, booking, ordering...) named in a text. */
+export function conceptsIn(text: string): string[] {
+  return Object.entries(CONCEPTS).filter(([, re]) => re.test(text)).map(([k]) => k);
+}
+
 /**
  * Words that carry a real feature. Slot vocabulary and filler words are exempt from the word check above,
  * so without this a statement such as "Online payment" could pass with an unrelated quote. If the statement
