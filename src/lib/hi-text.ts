@@ -77,6 +77,7 @@ const EXACT: Record<string, string> = {
   "No delivery or pickup decided": "डिलीवरी या पिकअप तय नहीं",
   "Needs confirmation": "पुष्टि चाहिए",
   "Reading the request": "रिक्वेस्ट पढ़ी जा रही है",
+  "Same text was reviewed recently: reusing the AI result": "यही टेक्स्ट हाल में जाँचा गया था: AI का वही नतीजा फिर से इस्तेमाल हुआ",
   "Checking amounts, dates, page counts and vague words": "रकम, तारीखें, पेज संख्या और अस्पष्ट शब्द जाँचे जा रहे हैं",
   "No AI key on this server: rule check only": "इस सर्वर पर AI key नहीं: सिर्फ़ रूल चेक",
   "Asking the AI model for requirements": "AI मॉडल से ज़रूरतें पूछी जा रही हैं",

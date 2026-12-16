@@ -7,6 +7,7 @@ import { applyEdit, guessSlot } from "@/lib/manual";
 import { SAMPLES } from "@/lib/samples";
 import { computeReview } from "@/lib/status";
 import { questionIn } from "@/lib/questions";
+import { cleanPaste } from "@/lib/paste";
 import { effectiveItems, historyNote, reconcile, REPLY_MARK, replyStartOf, type DecisionState, type Decisions, type HistoryEntry, type ReplyAnswer } from "@/lib/reconcile";
 import { ReplyPanel } from "./ReplyPanel";
 import { PROJECT_LABEL } from "@/lib/projects";
@@ -316,7 +317,13 @@ function AppInner() {
     [items, review, overrides, removedKeys],
   );
 
-  const startNew = (tx: string) => {
+  const startNew = (raw: string) => {
+    // HTML copied from an e-mail or a web page is turned into plain text first, so quotes are plain words.
+    const { text: tx, changed: cleaned } = cleanPaste(raw);
+    if (cleaned) {
+      setText(tx);
+      toast(t("htmlCleaned"));
+    }
     setBaseText(tx);
     setReply("");
     setDecisions({});
@@ -324,7 +331,8 @@ function AppInner() {
     void run(tx);
   };
 
-  const addReply = (r: string) => {
+  const addReply = (raw: string) => {
+    const r = cleanPaste(raw).text;
     const base = baseText || text;
     setReply(r);
     setDecisions({});
@@ -333,6 +341,25 @@ function AppInner() {
     setText(full);
     void run(full, { keepEdits: true, fromStage: "brief", clientSpeaker: analysis?.clientSpeaker });
   };
+
+  // The browser back button moves between the app's screens (brief → review → paste) instead of leaving the app.
+  useEffect(() => {
+    if (stage === "loading") return;
+    const cur = (window.history.state as { stage?: string } | null)?.stage;
+    if (cur === stage) return;
+    if (!cur) window.history.replaceState({ ...window.history.state, stage }, "");
+    else window.history.pushState({ stage }, "");
+  }, [stage]);
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => {
+      const st = (e.state as { stage?: Stage } | null)?.stage;
+      if ((st === "review" || st === "brief") && analysis) setStage(st);
+      else setStage("paste");
+      window.scrollTo({ top: 0 });
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [analysis]);
 
   const flash = (slots: SlotId[]) => {
     setChanged(new Set(slots));
@@ -681,7 +708,7 @@ function AppInner() {
                           setText(baseText || text);
                           setStage("paste");
                         }}
-                        className="inline-flex h-10 items-center gap-1.5 rounded-[10px] px-3 text-[14px] font-medium text-ink-2 hover:bg-paper hover:text-ink"
+                        className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[10px] px-2 text-[14px] font-medium whitespace-nowrap text-ink-2 hover:bg-paper hover:text-ink sm:px-3"
                       >
                         <IconBack /> {t("editRequest")}
                       </button>
@@ -694,7 +721,7 @@ function AppInner() {
                           setStage("brief");
                           window.scrollTo({ top: 0 });
                         }}
-                        className="ml-auto inline-flex h-11 items-center rounded-[10px] bg-ink px-5 text-[14.5px] font-semibold text-on-ink shadow-[0_8px_18px_-10px_rgb(var(--shadow-color)/0.7)] transition-[transform,background-color] hover:bg-ink/90 active:scale-[0.98] sm:ml-0"
+                        className="ml-auto inline-flex h-11 items-center rounded-[10px] bg-ink px-4 text-[14.5px] font-semibold whitespace-nowrap text-on-ink sm:px-5 shadow-[0_8px_18px_-10px_rgb(var(--shadow-color)/0.7)] transition-[transform,background-color] hover:bg-ink/90 active:scale-[0.98] sm:ml-0"
                       >
                         {t("seeBrief")}
                       </button>
