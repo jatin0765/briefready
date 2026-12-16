@@ -18,7 +18,7 @@ export function splitClauses(text: string, ranges: [number, number][]): Clause[]
   for (const [rs, re] of ranges) {
     const part = text.slice(rs, re);
     // Sentence and clause boundaries. Keep decimals ("1.5L") and times intact.
-    const boundary = /[.!?]+(?=\s|$|["'”’)])|\n+|;|,\s+(?=(?:and|but|also|plus|or|aur|par|lekin)\b)|\s+(?=(?:but|plus|lekin|par)\s)/giu;
+    const boundary = /[.!?।॥]+(?=\s|$|["'”’)])|\n+|;|,\s+(?=(?:and|but|also|plus|or|aur|par|lekin)\b)|\s+(?=(?:but|plus|lekin|par)\s)/giu;
     let last = 0;
     const pieces: [number, number][] = [];
     for (const m of part.matchAll(boundary)) {
@@ -41,7 +41,7 @@ export function splitClauses(text: string, ranges: [number, number][]): Clause[]
   return out;
 }
 
-const W = (src: string) => new RegExp(`(?<![\\p{L}])(?:${src})(?![\\p{L}])`, "iu");
+const W = (src: string) => new RegExp(`(?<![\\p{L}\\p{M}])(?:${src})(?![\\p{L}\\p{M}])`, "iu");
 
 const DELIVERABLE = W("website|web ?site|websites|site|landing page|web ?page|webpage|online store|e-?commerce|portfolio|web app|portal|blog|page");
 const APP_ONLY = W("mobile app|android app|ios app|iphone app|play ?store|app store");
@@ -179,7 +179,7 @@ const RULES: SlotRule[] = [
       DELIVERABLE.test(c.text) &&
       (BUSINESS.test(c.text) || PURPOSE.test(c.text)) &&
       // A design or "should have" line belongs to those decisions, not to the goal.
-      !/(?<![\p{L}])(?:should have|must have|design|look and feel|feel|colou?rs?|logo)(?![\p{L}])/iu.test(c.text),
+      !/(?<![\p{L}\p{M}])(?:should have|must have|design|look and feel|feel|colou?rs?|logo)(?![\p{L}\p{M}])/iu.test(c.text),
   },
   {
     slot: "pages",
@@ -194,7 +194,7 @@ const RULES: SlotRule[] = [
     slot: "features",
     test: (c) => {
       if (!FEATURE_HINT.test(c.text)) return false;
-      if (/^(?:[\p{L}]+\s){0,2}(?:show|display)\b/iu.test(c.text) && !/order|book|pay/i.test(c.text)) return false;
+      if (/^(?:[\p{L}\p{M}]+\s){0,2}(?:show|display)\b/iu.test(c.text) && !/order|book|pay/i.test(c.text)) return false;
       // A list of pages ("Home, Menu, Gallery and a Contact page with Google Maps") is a page decision.
       const v = extractValues(c.text);
       if (v.pageNames.length >= 3 && !v.commerce && !v.booking && !v.payment) return false;

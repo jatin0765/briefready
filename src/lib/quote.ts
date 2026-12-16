@@ -55,7 +55,7 @@ export function findQuote(
 }
 
 function isWordChar(c: string | undefined): boolean {
-  return c !== undefined && /[\p{L}\p{N}]/u.test(c);
+  return c !== undefined && /[\p{L}\p{N}\p{M}]/u.test(c);
 }
 
 function isBoundary(text: string, start: number, end: number): boolean {

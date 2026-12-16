@@ -30,7 +30,7 @@ export const VAGUE_TERMS: VagueTerm[] = [
 
 const COMPILED = VAGUE_TERMS.map((t) => ({
   ...t,
-  re: new RegExp(`(?<![\\p{L}\\p{N}])(?:${t.pattern})(?![\\p{L}\\p{N}])`, "giu"),
+  re: new RegExp(`(?<![\\p{L}\\p{N}\\p{M}])(?:${t.pattern})(?![\\p{L}\\p{N}\\p{M}])`, "giu"),
 }));
 
 /** Find vague words in the text. Overlapping hits keep the longest. */
@@ -72,9 +72,9 @@ export function findVague(text: string, allowed?: (start: number, end: number) =
 
 /** Words that mark something as not wanted (English and Hinglish). */
 export const EXCLUDE_RE =
-  /(?<![\p{L}])(?:no|don'?t|do not|without|nahi|nahin|nhi|mat|skip|exclude|excluding|except|not (?:needed|required|wanted|necessary|interested|planned)|(?:doesn'?t|does not|not) (?:want|need|require|include|add)|not (?:\p{L}+ ){0,2}(?:needed|required|wanted|necessary))(?![\p{L}])/iu;
+  /(?<![\p{L}\p{M}])(?:no|don'?t|do not|without|nahi|nahin|nhi|mat|skip|exclude|excluding|except|not (?:needed|required|wanted|necessary|interested|planned)|(?:doesn'?t|does not|not) (?:want|need|require|include|add)|not (?:\p{L}+ ){0,2}(?:needed|required|wanted|necessary))(?![\p{L}\p{M}])/iu;
 
 /** Words that make a requirement optional or conditional. */
 export const OPTIONAL_RE =
-  /(?<![\p{L}])(?:maybe|perhaps|optional|optionally|if possible|nice to have|could also|might|later|in future|future me|baad me|ho sake to|ho sake toh|if budget allows)(?![\p{L}])/iu;
-export const CONDITIONAL_RE = /(?<![\p{L}])(?:if|unless|agar|depending on|depends on)(?![\p{L}])/iu;
+  /(?<![\p{L}\p{M}])(?:maybe|perhaps|optional|optionally|if possible|nice to have|could also|might|later|in future|future me|baad me|ho sake to|ho sake toh|if budget allows)(?![\p{L}\p{M}])/iu;
+export const CONDITIONAL_RE = /(?<![\p{L}\p{M}])(?:if|unless|agar|depending on|depends on)(?![\p{L}\p{M}])/iu;

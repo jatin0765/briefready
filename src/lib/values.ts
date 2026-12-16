@@ -30,7 +30,7 @@ export function findAmounts(text: string): number[] {
   const out: number[] = [];
   const t = text.toLowerCase();
   const range = new RegExp(
-    `(?:₹|rs\\.?|inr)?\\s*([\\d,]+(?:\\.\\d+)?)\\s*${MULT_RE}?\\s*(?:-|–|—|to|se)\\s*(?:₹|rs\\.?|inr)?\\s*([\\d,]+(?:\\.\\d+)?)\\s*${MULT_RE}?(?![\\p{L}])`,
+    `(?:₹|rs\\.?|inr)?\\s*([\\d,]+(?:\\.\\d+)?)\\s*${MULT_RE}?\\s*(?:-|–|—|to|se)\\s*(?:₹|rs\\.?|inr)?\\s*([\\d,]+(?:\\.\\d+)?)\\s*${MULT_RE}?(?![\\p{L}\\p{M}])`,
     "giu",
   );
   const consumed: [number, number][] = [];
@@ -50,7 +50,7 @@ export function findAmounts(text: string): number[] {
     }
   }
   const single = new RegExp(
-    `(?:(₹|rs\\.?|inr)\\s*([\\d,]+(?:\\.\\d+)?)\\s*${MULT_RE}?(?![\\p{L}])|([\\d,]+(?:\\.\\d+)?)\\s*(${MULT_RE.slice(1, -1)}|rupees?|rs\\.?|inr)(?![\\p{L}]))`,
+    `(?:(₹|rs\\.?|inr)\\s*([\\d,]+(?:\\.\\d+)?)\\s*${MULT_RE}?(?![\\p{L}\\p{M}])|([\\d,]+(?:\\.\\d+)?)\\s*(${MULT_RE.slice(1, -1)}|rupees?|rs\\.?|inr)(?![\\p{L}\\p{M}]))`,
     "giu",
   );
   while ((m = single.exec(t))) {
@@ -71,16 +71,16 @@ export function findAmounts(text: string): number[] {
 /** Page or screen counts: "5 pages", "one-page site", "single page", "landing page". */
 export function findCounts(text: string): number[] {
   const out: number[] = [];
-  const re = new RegExp(`(?<![\\p{L}\\p{N}])${NUM}\\s*-?\\s*(?:pages?|screens?|sections?|panno|pej)(?![\\p{L}])`, "giu");
+  const re = new RegExp(`(?<![\\p{L}\\p{N}\\p{M}])${NUM}\\s*-?\\s*(?:pages?|screens?|sections?|panno|pej)(?![\\p{L}\\p{M}])`, "giu");
   let m: RegExpExecArray | null;
   while ((m = re.exec(text))) out.push(toNumber(m[1]));
-  if (/(?<![\p{L}])(?:landing page|single[- ]page|one[- ]pager)(?![\p{L}])/iu.test(text) && !out.includes(1)) out.push(1);
+  if (/(?<![\p{L}\p{M}])(?:landing page|single[- ]page|one[- ]pager)(?![\p{L}\p{M}])/iu.test(text) && !out.includes(1)) out.push(1);
   return out;
 }
 
 export function findDurations(text: string): string[] {
   const re = new RegExp(
-    `(?<![\\p{L}\\p{N}])(?:within|in|under|next)?\\s*${NUM}\\s*(?:days?|weeks?|months?|din|hafte|hafton|mahine|mahino)(?![\\p{L}])`,
+    `(?<![\\p{L}\\p{N}\\p{M}])(?:within|in|under|next)?\\s*${NUM}\\s*(?:days?|weeks?|months?|din|hafte|hafton|mahine|mahino)(?![\\p{L}\\p{M}])`,
     "giu",
   );
   return [...text.matchAll(re)].map((m) => m[0].trim());
@@ -94,7 +94,7 @@ export function findDates(text: string, ref: Date = new Date()): DateValue[] {
     // "in 3 weeks" is a duration, kept as said, not turned into a calendar date
     .filter((r) => findDurations(r.text).length === 0)
     // "January 1.5L" or "March 25k": the number is an amount, not a day.
-    .filter((r) => !/^(?:\.\d|\s?(?:k|l|lakh|lac|cr|crore|thousand|hazaar|rs|inr|₹)(?![\p{L}]))/iu.test(text.slice(r.index + r.text.length)))
+    .filter((r) => !/^(?:\.\d|\s?(?:k|l|lakh|lac|cr|crore|thousand|hazaar|rs|inr|₹)(?![\p{L}\p{M}]))/iu.test(text.slice(r.index + r.text.length)))
     .map((r) => {
       const d = r.start.date();
       const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -116,22 +116,22 @@ export function findPageNames(text: string): string[] {
   const found: string[] = [];
   for (const n of PAGE_NAMES) {
     // "contact form" and "booking form" are features, not pages.
-    const re = new RegExp(`(?<![\\p{L}])${n}(?![\\p{L}])(?!\\s+(?:form|button|number|details))`, "iu");
+    const re = new RegExp(`(?<![\\p{L}\\p{M}])${n}(?![\\p{L}\\p{M}])(?!\\s+(?:form|button|number|details))`, "iu");
     if (re.test(t) && !found.some((f) => f.includes(n) || n.includes(f))) found.push(n);
   }
   return found;
 }
 
 const REFERENCE_RE =
-  /(?:https?:\/\/|www\.)\S+|(?<![\p{L}])[\p{L}\d-]+\.(?:com|in|io|co|org|net|app)(?![\p{L}])|(?<![\p{L}])(?:like|similar to|inspired by|in the style of|jaisa|jaisi|jaise)\s+(?:[A-Z][\p{L}\d.]*|the\s+[A-Z])|(?<![\p{L}])(?:colou?rs?|palette|font|typography|pastel|brand guide(?:lines)?|style guide|figma|mockups?|wireframes?)(?![\p{L}])/u;
+  /(?:https?:\/\/|www\.)\S+|(?<![\p{L}\p{M}])[\p{L}\d-]+\.(?:com|in|io|co|org|net|app)(?![\p{L}\p{M}])|(?<![\p{L}\p{M}])(?:like|similar to|inspired by|in the style of|jaisa|jaisi|jaise)\s+(?:[A-Z][\p{L}\d.]*|the\s+[A-Z])|(?<![\p{L}\p{M}])(?:colou?rs?|palette|font|typography|pastel|brand guide(?:lines)?|style guide|figma|mockups?|wireframes?)(?![\p{L}\p{M}])/u;
 
 const PAYMENT_RE =
-  /(?<![\p{L}])(?:upi|gpay|google pay|phonepe|paytm|razorpay|stripe|card|cards|cash|cod|payment|payments|pay|net ?banking)(?![\p{L}])/iu;
+  /(?<![\p{L}\p{M}])(?:upi|gpay|google pay|phonepe|paytm|razorpay|stripe|card|cards|cash|cod|payment|payments|pay|net ?banking)(?![\p{L}\p{M}])/iu;
 const FULFIL_RE =
-  /(?<![\p{L}])(?:home delivery|deliver|delivers|delivered|delivery|pick ?up|pickup|takeaway|take away|collect|dispatch|shipping|ship|courier|dine[- ]in)(?![\p{L}])/iu;
+  /(?<![\p{L}\p{M}])(?:home delivery|deliver|delivers|delivered|delivery|pick ?up|pickup|takeaway|take away|collect|dispatch|shipping|ship|courier|dine[- ]in)(?![\p{L}\p{M}])/iu;
 const COMMERCE_RE =
-  /(?<![\p{L}])(?:order|orders|ordering|buy|purchase|shop|cart|checkout|e-?commerce|sell|selling)(?![\p{L}])/iu;
-const BOOKING_RE = /(?<![\p{L}])(?:book|booking|bookings|appointments?|reserve|reservation|reservations|schedule a)(?![\p{L}])/iu;
+  /(?<![\p{L}\p{M}])(?:order|orders|ordering|buy|purchase|shop|cart|checkout|e-?commerce|sell|selling)(?![\p{L}\p{M}])/iu;
+const BOOKING_RE = /(?<![\p{L}\p{M}])(?:book|booking|bookings|appointments?|reserve|reservation|reservations|schedule a)(?![\p{L}\p{M}])/iu;
 
 export function extractValues(quote: string, ref?: Date): Values {
   return {

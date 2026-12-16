@@ -9,7 +9,7 @@ export interface Segment {
 
 // "[10:05] Priya: text", "10:05 - Priya: text", "Priya: text", "[09/12/26, 10:05 pm] Priya: text"
 const LINE_RE =
-  /^[ \t]*(?:\[[^\]\n]{1,40}\][ \t]*|\d{1,2}[:.]\d{2}(?:[ \t]*[ap]\.?m\.?)?[ \t]*[-–][ \t]*)?([\p{L}][\p{L}\p{N} .'_()-]{0,32}?)[ \t]*:[ \t]+(?=\S)/gmu;
+  /^[ \t]*(?:\[[^\]\n]{1,40}\][ \t]*|\d{1,2}[:.]\d{2}(?:[ \t]*[ap]\.?m\.?)?[ \t]*[-–][ \t]*)?([\p{L}][\p{L}\p{N}\p{M} .'_()-]{0,32}?)[ \t]*:[ \t]+(?=\S)/gmu;
 
 const NOT_NAMES = /^(note|ps|p\.s|subject|re|fwd|budget|deadline|pages?|features?|update|requirement|requirements|example|eg|e\.g|time|date|price|cost|goal|scope)$/i;
 

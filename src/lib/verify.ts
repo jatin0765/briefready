@@ -59,7 +59,7 @@ export function stem(w: string): string {
 }
 
 function words(text: string): string[] {
-  return (normalize(text).text.match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => w.length > 1 || /\d/.test(w)).map(canon);
+  return (normalize(text).text.match(/[\p{L}\p{N}\p{M}]+/gu) ?? []).filter((w) => w.length > 1 || /\d/.test(w)).map(canon);
 }
 
 export interface SupportResult {
@@ -79,14 +79,14 @@ export interface SupportResult {
  * names one of these concepts, the quote must name it too (any word of the same group).
  */
 const CONCEPTS: Record<string, RegExp> = {
-  payment: /\b(?:pay\w*|paid|upi|razorpay|paytm|checkout|card|prepay\w*|advance)\b/i,
-  booking: /\b(?:book\w*|appointment\w*|reserv\w*|slot\w*)\b/i,
-  ordering: /\b(?:order\w*|cart|shop\w*|store|buy\w*|purchas\w*|sell\w*|ecommerce|e-commerce)\b/i,
-  delivery: /\b(?:shipping|ship|courier|pick-?up|home[- ]delivery|delivery (?:charges?|partner|option)s?)\b/i,
-  login: /\b(?:log-?in|sign-?up|sign in|account\w*|regist\w*|member\w*)\b/i,
-  form: /\b(?:form\w*|enquir\w*|inquir\w*)\b/i,
-  blog: /\b(?:blog\w*|article\w*)\b/i,
-  chat: /\b(?:chat\w*|whatsapp)\b/i,
+  payment: /(?<![\p{L}\p{N}\p{M}])(?:pay\w*|paid|upi|razorpay|paytm|checkout|card|prepay\w*|advance)(?![\p{L}\p{N}\p{M}])/iu,
+  booking: /(?<![\p{L}\p{N}\p{M}])(?:book\w*|appointment\w*|reserv\w*|slot\w*)(?![\p{L}\p{N}\p{M}])/iu,
+  ordering: /(?<![\p{L}\p{N}\p{M}])(?:order\w*|cart|shop\w*|store|buy\w*|purchas\w*|sell\w*|ecommerce|e-commerce)(?![\p{L}\p{N}\p{M}])/iu,
+  delivery: /(?<![\p{L}\p{N}\p{M}])(?:shipping|ship|courier|pick-?up|home[- ]delivery|delivery (?:charges?|partner|option)s?)(?![\p{L}\p{N}\p{M}])/iu,
+  login: /(?<![\p{L}\p{N}\p{M}])(?:log-?in|sign-?up|sign in|account\w*|regist\w*|member\w*)(?![\p{L}\p{N}\p{M}])/iu,
+  form: /(?<![\p{L}\p{N}\p{M}])(?:form\w*|enquir\w*|inquir\w*)(?![\p{L}\p{N}\p{M}])/iu,
+  blog: /(?<![\p{L}\p{N}\p{M}])(?:blog\w*|article\w*)(?![\p{L}\p{N}\p{M}])/iu,
+  chat: /(?<![\p{L}\p{N}\p{M}])(?:chat\w*|whatsapp)(?![\p{L}\p{N}\p{M}])/iu,
 };
 
 /** Share of the statement's content words that must appear in the quote. */
