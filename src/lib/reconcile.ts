@@ -188,8 +188,9 @@ export function reconcile(text: string, items: Item[], vague: VagueHit[], overri
   const replyStart = replyStartOf(text);
   if (replyStart === null) return null;
 
-  const earlier = items.filter((i) => i.start < replyStart);
-  const fromReply = items.filter((i) => i.start >= replyStart);
+  // A requirement the user added by hand is theirs already: it is never held back as a reply answer.
+  const fromReply = items.filter((i) => i.start >= replyStart && i.source !== "user");
+  const earlier = items.filter((i) => !fromReply.includes(i));
   const earlierVague = vague.filter((v) => v.start < replyStart);
   const before = computeReview(earlier, earlierVague, overrides, types);
 
@@ -204,13 +205,13 @@ export function reconcile(text: string, items: Item[], vague: VagueHit[], overri
     const after = computeReview([...kept, ...group], vague, overrides, types).slots.find((s) => s.id === slot)!.status;
     const was = before.slots.find((s) => s.id === slot);
     if (!was) return [];
-    const kind: AnswerKind = conflict ? "conflict" : was.status === "confirmed" ? "adds" : "answers";
+    const kind: AnswerKind = conflict ? "conflict" : was.status === "confirmed" || was.status === "na" ? "adds" : "answers";
     return [{
       id: `r-${slot}`,
       slot,
       label: SLOT_BY_ID[slot].label,
       kind,
-      question: was.status === "confirmed" ? null : (was.question ?? null),
+      question: was.status === "confirmed" || was.status === "na" ? null : (was.question ?? null),
       itemIds: group.map((i) => i.id),
       quotes: group.map((i) => span(text, i)),
       before: was.status,

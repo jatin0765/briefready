@@ -145,3 +145,16 @@ describe("reconcile: replies that settle nothing", () => {
     expect(historyNote(b, "rejected")).toBe("Budget range: reply not used, stays Unclear");
   });
 });
+
+describe("reconcile: requirements added by hand", () => {
+  it("a requirement the user adds from the reply's words is shown at once, not held back", async () => {
+    const { a, rec } = await review(bakery.text, bakery.reply!);
+    const s = a.text.indexOf("We’ll send all the photos");
+    const user = { ...a.items[0], id: "u1", source: "user" as const, slot: "content" as const, start: s, end: s + 25, quote: a.text.slice(s, s + 25) };
+    const items = [...a.items, user];
+    const rec2 = reconcile(a.text, items, a.vague)!;
+    expect(rec2.answers.flatMap((x) => x.itemIds)).not.toContain("u1");
+    expect(effectiveItems(items, rec2, {}).some((i) => i.id === "u1")).toBe(true);
+    expect(rec.answers.length).toBe(5);
+  });
+});

@@ -51,6 +51,17 @@ const DEV: [string, string][] = [
   ["डोमेन", "domain"], ["होस्टिंग", "hosting"], ["सर्वर", "server"], ["मोबाइल", "mobile"], ["फ़ोन", "phone"], ["फोन", "phone"], ["कंप्यूटर", "desktop"],
   ["एंड्रॉइड", "android"], ["एंड्रॉयड", "android"], ["आईफोन", "iphone"], ["आईफ़ोन", "iphone"],
   ["हिंदी", "hindi"], ["हिन्दी", "hindi"], ["अंग्रेज़ी", "english"], ["अंग्रेजी", "english"], ["इंग्लिश", "english"], ["बदलाव", "changes"], ["रिवीज़न", "revisions"],
+  // People and things clients often name
+  ["मरीज़", "patients"], ["मरीज", "patients"], ["मरीज़ों", "patients"], ["डॉक्टर", "doctors"], ["डॉक्टर्स", "doctors"], ["डॉक्टरों", "doctors"],
+  ["छात्र", "students"], ["छात्रों", "students"], ["स्टूडेंट्स", "students"], ["स्टूडेंट", "students"], ["बच्चे", "children"], ["बच्चों", "children"],
+  ["शिक्षक", "teachers"], ["टीचर्स", "teachers"], ["टीचर", "teachers"], ["ट्रेनर", "trainers"], ["ट्रेनर्स", "trainers"], ["सदस्य", "members"], ["मेंबर्स", "members"],
+  ["यूज़र", "users"], ["यूज़र्स", "users"], ["यूजर", "users"], ["मेहमान", "guests"], ["क्लास", "classes"], ["कोर्सेज", "courses"], ["फ़ीस", "fees"], ["फीस", "fees"],
+  ["कपड़े", "clothes"], ["कपड़ों", "clothes"], ["साड़ी", "sarees"], ["साड़ियाँ", "sarees"], ["साड़ियां", "sarees"], ["गहने", "jewellery"], ["केक", "cakes"], ["मिठाई", "sweets"],
+  ["खाना", "food"], ["कमरे", "rooms"], ["रूम", "rooms"], ["टेबल", "table"], ["इवेंट", "events"], ["इवेंट्स", "events"], ["रिव्यू", "reviews"], ["रिव्यूज़", "reviews"],
+  ["प्रोफ़ाइल", "profile"], ["प्रोफाइल", "profile"], ["अकाउंट", "account"], ["ओटीपी", "otp"], ["रजिस्टर", "register"], ["रजिस्ट्रेशन", "registration"],
+  ["नोटिफिकेशन", "notifications"], ["एडमिन", "admin"], ["डैशबोर्ड", "dashboard"], ["फ़िल्टर", "filter"], ["न्यूज़लेटर", "newsletter"], ["ट्रैक", "track"],
+  ["लोकेशन", "location"], ["नक्शा", "map"], ["ईमेल", "email"], ["ई-मेल", "email"], ["वीडियो", "videos"], ["डाउनलोड", "download"], ["अपलोड", "upload"],
+  ["सर्टिफिकेट", "certificate"], ["डोनेशन", "donation"], ["दान", "donation"], ["टिकट", "tickets"],
   // Grammar words the rules read
   ["हम", "we"], ["हमें", "we need"], ["मुझे", "i need"], ["चाहिए", "need"], ["चाहिये", "need"], ["देंगे", "will provide"], ["दे देंगे", "will provide"],
   ["भेज देंगे", "will send"], ["भेजेंगे", "will send"], ["नहीं", "no"], ["नही", "no"], ["मत", "do not"], ["बिना", "without"], ["शायद", "maybe"],

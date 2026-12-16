@@ -150,3 +150,12 @@ describe("out of scope", () => {
     for (const c of CASES) expect(findOutOfScope(c.text), c.id).toEqual([]);
   });
 });
+
+describe("out of scope: what stays", () => {
+  it("a sentence that also asks for a logo keeps its other requirements, and the logo does not settle design", async () => {
+    const { a, slot } = await run("We need a website for our cafe in Pune with our menu and also a new logo.");
+    expect(a.outOfScope!.map((o) => o.what)).toEqual(["Logo design"]);
+    expect(slot("pages")!.items.length).toBeGreaterThan(0);
+    expect(slot("design")!.status).not.toBe("confirmed");
+  });
+});

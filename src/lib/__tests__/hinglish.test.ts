@@ -43,7 +43,7 @@ describe("Hindi reading copy", () => {
   });
 
   it("an unknown Devanagari word is left as it is (it can never help confirm)", () => {
-    expect(shadow("ट्रेनर्स")).toBe("ट्रेनर्स");
+    expect(shadow("पौधों")).toBe("पौधों");
   });
 });
 

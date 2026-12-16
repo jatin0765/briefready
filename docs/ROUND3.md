@@ -48,4 +48,4 @@ Devanagari vowel signs and the virama are combining marks, not letters, so word-
 - Reliability: pasted HTML is turned into plain text; the request text survives a reload during a review; the browser back and forward buttons move between screens; odd input (emoji only, numbers only, a 7,000-character line, CRLF, zero-width spaces) never breaks a review; bad API input gets a clear 400 or 413, never a 500. Full matrix: [TESTING.md](TESTING.md).
 - Interface: the reply panel folds to one line once every answer is decided; the bottom bar fits 360 px; landing copy covers apps, stores and Hindi; samples for a mobile app, an online store and a Hindi request.
 - Accessibility: the audit now covers 16 screens (reply panel, store review, Hindi review added); one dark-mode contrast issue fixed; 0 violations.
-- Docs: README rewritten for Round 3 and checked from a clean clone (install, 154 tests, type check and build all pass with no key).
+- Docs: README rewritten for Round 3 and checked from a clean clone (install, 162 tests, type check and build all pass with no key).

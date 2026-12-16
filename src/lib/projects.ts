@@ -297,16 +297,23 @@ export function findOutOfScope(text: string, inClient: (s: number, e: number) =>
 }
 
 /**
- * Drop requirements that are only the out-of-scope request (a design item "design a new logo").
- * An item is dropped if its quote lies inside an out-of-scope sentence and names the out-of-scope work.
+ * Drop requirements that are mostly the out-of-scope request (a design item "design a new logo").
+ * An item is dropped only if out-of-scope words make up at least half of its quote, so a goal such as
+ * "we need a website for our cafe and also a new logo" stays.
  */
 export function withoutOutOfScope(items: Item[], oos: OutOfScope[]): Item[] {
   if (!oos.length) return items;
   return items.filter((i) => {
-    const hit = oos.find((o) => i.start >= o.start && i.end <= o.end);
-    if (!hit) return true;
-    const re = OUT_OF_SCOPE.find(([w]) => w === hit.what)![1];
-    re.lastIndex = 0;
-    return !re.test(i.quote);
+    if (!oos.some((o) => i.start < o.end && i.end > o.start)) return true;
+    // Asking for a new logo is not a design reference: it never settles the design decision.
+    const logo = OUT_OF_SCOPE[0][1];
+    logo.lastIndex = 0;
+    if (i.slot === "design" && logo.test(i.quote)) return false;
+    let covered = 0;
+    for (const [, re] of OUT_OF_SCOPE) {
+      re.lastIndex = 0;
+      for (const m of i.quote.matchAll(re)) covered += m[0].length;
+    }
+    return covered / Math.max(1, i.quote.length) < 0.5;
   });
 }

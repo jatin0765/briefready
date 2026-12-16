@@ -59,8 +59,16 @@ export function stem(w: string): string {
   return s;
 }
 
+/** One spelling for words people write two ways ("pick up" and "pickup", "log in" and "login"). */
+function joinCompounds(t: string): string {
+  return t.replace(/\b(pick|log|sign|check|set|e)[- ](up|in|out|mail)\b/gi, (m, a: string, b: string) => {
+    const pair = `${a}${b}`.toLowerCase();
+    return ["pickup", "login", "signup", "signin", "checkout", "setup", "email"].includes(pair) ? pair : m;
+  });
+}
+
 function words(text: string): string[] {
-  return (normalize(text).text.match(/[\p{L}\p{N}\p{M}]+/gu) ?? []).filter((w) => w.length > 1 || /\d/.test(w)).map(canon);
+  return (normalize(joinCompounds(text)).text.match(/[\p{L}\p{N}\p{M}]+/gu) ?? []).filter((w) => w.length > 1 || /\d/.test(w)).map(canon);
 }
 
 export interface SupportResult {
@@ -89,7 +97,7 @@ const CONCEPTS: Record<string, RegExp> = {
   payment: /(?<![\p{L}\p{N}\p{M}])(?:pay\w*|paid|upi|razorpay|paytm|checkout|card|prepay\w*|advance)(?![\p{L}\p{N}\p{M}])/iu,
   booking: /(?<![\p{L}\p{N}\p{M}])(?:book\w*|appointment\w*|reserv\w*|slot\w*)(?![\p{L}\p{N}\p{M}])/iu,
   ordering: /(?<![\p{L}\p{N}\p{M}])(?:order\w*|cart|shop\w*|store|buy\w*|purchas\w*|sell\w*|ecommerce|e-commerce)(?![\p{L}\p{N}\p{M}])/iu,
-  delivery: /(?<![\p{L}\p{N}\p{M}])(?:shipping|ship|courier|pick-?up|home[- ]delivery|delivery (?:charges?|partner|option)s?)(?![\p{L}\p{N}\p{M}])/iu,
+  delivery: /(?<![\p{L}\p{N}\p{M}])(?:shipping|ship|courier|pick[- ]?up|home[- ]delivery|delivery (?:charges?|partner|option)s?)(?![\p{L}\p{N}\p{M}])/iu,
   login: /(?<![\p{L}\p{N}\p{M}])(?:log-?in|sign-?up|sign in|account\w*|regist\w*|member\w*)(?![\p{L}\p{N}\p{M}])/iu,
   form: /(?<![\p{L}\p{N}\p{M}])(?:form\w*|enquir\w*|inquir\w*)(?![\p{L}\p{N}\p{M}])/iu,
   blog: /(?<![\p{L}\p{N}\p{M}])(?:blog\w*|article\w*)(?![\p{L}\p{N}\p{M}])/iu,
