@@ -45,6 +45,8 @@ const W = (src: string) => new RegExp(`(?<![\\p{L}\\p{M}])(?:${src})(?![\\p{L}\\
 
 const DELIVERABLE = W("website|web ?site|websites|site|landing page|web ?page|webpage|online store|e-?commerce|portfolio|web app|portal|blog|page");
 const APP_ONLY = W("mobile app|android app|ios app|iphone app|play ?store|app store");
+/** An app named as the thing to build (not a store listing line such as "publish it on the Play Store"). */
+const APP_GOAL = W("mobile app|android app|ios app|iphone app|(?:an|our|ek|the|my|new) app");
 const BUSINESS = W(
   "bakery|cafe|café|restaurant|shop|store|outlet|business|brand|startup|company|clinic|salon|gym|school|coaching|hotel|boutique|agency|firm|studio|ngo|event|wedding|portfolio|products?|services?|dukaan|dukan|branch|launch(?:ing)?|opening",
 );
@@ -176,7 +178,7 @@ const RULES: SlotRule[] = [
   {
     slot: "goal",
     test: (c) =>
-      DELIVERABLE.test(c.text) &&
+      (DELIVERABLE.test(c.text) || APP_GOAL.test(c.text)) &&
       (BUSINESS.test(c.text) || PURPOSE.test(c.text)) &&
       // A design or "should have" line belongs to those decisions, not to the goal.
       !/(?<![\p{L}\p{M}])(?:should have|must have|design|look and feel|feel|colou?rs?|logo)(?![\p{L}\p{M}])/iu.test(c.text),

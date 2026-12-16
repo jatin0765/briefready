@@ -278,6 +278,22 @@ export function BriefScreen({
                 </section>
               )}
 
+              {brief.outOfScope?.length > 0 && (
+                <section className="mt-7">
+                  <SectionTitle n={++n} tone="rose">
+                    {t("secOutOfScope")}
+                  </SectionTitle>
+                  <ul className="mt-3 divide-y divide-rule-2 font-sans">
+                    {brief.outOfScope.map((o) => (
+                      <li key={o.quote + o.what} className="grid gap-1 py-2.5 sm:grid-cols-[160px_1fr]">
+                        <span className="text-[13px] text-ink-3">{o.what}</span>
+                        <span className="font-serif text-[15.5px] text-ink">“{o.quote}”</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
               {brief.optional.length > 0 && (
                 <section className="mt-7">
                   <SectionTitle n={++n}>{t("secOptional")}</SectionTitle>

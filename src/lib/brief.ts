@@ -1,6 +1,6 @@
-import { SLOTS } from "./slots";
 import { itemState } from "./status";
-import type { Item, Review, SlotId, VagueHit } from "./types";
+import { PROJECT_LABEL } from "./projects";
+import type { Item, OutOfScope, ProjectType, Review, SlotId, VagueHit } from "./types";
 
 export interface BriefLine {
   id: string;
@@ -28,6 +28,10 @@ export interface Brief {
   questions: string[];
   questionsHinglish: string[];
   status: string;
+  /** "Website", "Mobile app", "Website + Mobile app"... */
+  project: string;
+  /** Work the client asked for that is not part of this product, so it is not priced by accident. */
+  outOfScope: { what: string; quote: string }[];
 }
 
 /** The client's words behind an Unclear slot: the sentence with the vague word if that is the reason, else the item's quote. */
@@ -51,7 +55,7 @@ function unclearQuote(s: Review["slots"][number], request: string): string | und
 }
 
 /** Built by templates from Confirmed items only. Nothing the client did not say is added. */
-export function composeBrief(items: Item[], vague: VagueHit[], review: Review, request = ""): Brief {
+export function composeBrief(items: Item[], vague: VagueHit[], review: Review, request = "", projects: ProjectType[] = ["website"], outOfScope: OutOfScope[] = []): Brief {
   const conf = (i: Item) => itemState(i, vague).status === "confirmed";
   const line = (i: Item): BriefLine => ({
     id: i.id,
@@ -63,7 +67,8 @@ export function composeBrief(items: Item[], vague: VagueHit[], review: Review, r
   });
 
   const goalItem = items.find((i) => i.slot === "goal" && i.polarity === "include" && conf(i));
-  const confirmed = SLOTS.filter((s) => s.id !== "goal")
+  const confirmed = review.slots
+    .filter((s) => s.id !== "goal")
     .map((s) => ({
       slot: s.id,
       label: s.label,
@@ -125,7 +130,7 @@ export function composeBrief(items: Item[], vague: VagueHit[], review: Review, r
   }.`;
 
   return {
-    title: "Project brief: website",
+    title: `Project brief: ${projects.map((p) => PROJECT_LABEL[p].toLowerCase()).join(" + ")}`,
     summary: goalItem?.statement ?? null,
     confirmed,
     excluded,
@@ -138,6 +143,8 @@ export function composeBrief(items: Item[], vague: VagueHit[], review: Review, r
     questions: review.questions.map((q) => q.text),
     questionsHinglish: review.questions.map((q) => q.hinglish),
     status,
+    project: projects.map((p) => PROJECT_LABEL[p]).join(" + "),
+    outOfScope: outOfScope.map((o) => ({ what: o.what, quote: o.text })),
   };
 }
 
@@ -154,6 +161,11 @@ export function briefToText(b: Brief, questions: string[] = b.questions): string
   if (b.excluded.length) {
     out.push("EXPLICITLY EXCLUDED");
     for (const l of b.excluded) out.push(`- ${l.text}`);
+    out.push("");
+  }
+  if (b.outOfScope?.length) {
+    out.push("OUT OF SCOPE (NOT IN THIS QUOTE)");
+    for (const o of b.outOfScope) out.push(`- ${o.what}  (client: "${o.quote}")`);
     out.push("");
   }
   if (b.optional.length) {
@@ -193,7 +205,7 @@ export function briefToText(b: Brief, questions: string[] = b.questions): string
 export function briefToMarkdown(b: Brief, questions: string[] = b.questions, date = new Date()): string {
   const esc = (s: string) => s.replace(/([\\`*_[\]<>|])/g, "\\$1");
   const out: string[] = [];
-  out.push(`# ${esc(b.summary ?? "Project brief: website")}`, "");
+  out.push(`# ${esc(b.summary ?? b.title ?? "Project brief: website")}`, "");
   out.push(`_Project brief · ${date.toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })} · prepared with BriefReady_`, "");
   out.push(`> ${b.status}`, "");
   if (b.confirmed.length) {
@@ -207,6 +219,11 @@ export function briefToMarkdown(b: Brief, questions: string[] = b.questions, dat
   if (b.excluded.length) {
     out.push("## Explicitly excluded", "");
     for (const l of b.excluded) out.push(`- ${esc(l.text)}`);
+    out.push("");
+  }
+  if (b.outOfScope?.length) {
+    out.push("## Out of scope (not in this quote)", "");
+    for (const o of b.outOfScope) out.push(`- **${esc(o.what)}** (client: “${esc(o.quote)}”)`);
     out.push("");
   }
   if (b.optional.length) {

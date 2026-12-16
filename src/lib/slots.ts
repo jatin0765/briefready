@@ -111,12 +111,95 @@ export const SLOTS: SlotDef[] = [
   },
 ];
 
+/**
+ * Decisions that only some project types need. The model is never asked about these:
+ * it proposes website decisions as before, and code moves each quote to the project's
+ * own decision (projects.ts). So the website path is exactly what it was in Round 2.
+ */
+export const EXTRA_SLOTS: SlotDef[] = [
+  {
+    id: "platforms",
+    label: "Platforms",
+    short: "Platforms",
+    priority: 1,
+    needs: "Android, iPhone (iOS) or both",
+    vocab: ["platform", "platforms", "android", "ios", "iphone", "both", "app", "mobile", "phone", "device", "devices", "support", "work"],
+  },
+  {
+    id: "accounts",
+    label: "Log-in and accounts",
+    short: "Log-in",
+    priority: 2,
+    needs: "Whether users sign up, and how (phone OTP, e-mail, Google)",
+    vocab: ["login", "log", "sign", "signup", "account", "accounts", "user", "users", "register", "registration", "otp", "profile", "member"],
+  },
+  {
+    id: "storeListing",
+    label: "Store listing",
+    short: "Listing",
+    priority: 2,
+    needs: "Who publishes the app on Play Store / App Store, and under whose account",
+    vocab: ["store", "play", "app", "publish", "listing", "upload", "account", "developer", "release", "live"],
+  },
+  {
+    id: "backend",
+    label: "Data and admin",
+    short: "Admin",
+    priority: 2,
+    needs: "Where data is kept and who manages it (admin panel, server)",
+    vocab: ["admin", "panel", "dashboard", "server", "backend", "data", "database", "manage", "hosting", "cloud", "api"],
+  },
+  {
+    id: "products",
+    label: "Products",
+    short: "Products",
+    priority: 1,
+    needs: "What is sold, and roughly how many products",
+    vocab: ["product", "products", "item", "items", "sell", "selling", "catalog", "catalogue", "category", "categories", "range", "stock"],
+  },
+  {
+    id: "payments",
+    label: "Payment methods",
+    short: "Payments",
+    priority: 1,
+    needs: "How customers pay (UPI, card, cash on delivery)",
+    vocab: ["payment", "payments", "pay", "paid", "method", "methods", "online", "accept", "customer", "customers", "checkout", "gateway"],
+  },
+  {
+    id: "shipping",
+    label: "Delivery and shipping",
+    short: "Shipping",
+    priority: 1,
+    needs: "Delivery, shipping or pickup, and where to",
+    vocab: ["delivery", "deliver", "shipping", "ship", "courier", "pickup", "pick", "area", "areas", "city", "india", "order", "orders", "customer", "customers"],
+  },
+  {
+    id: "policies",
+    label: "Returns and policies",
+    short: "Policies",
+    priority: 3,
+    needs: "Return, refund and exchange rules",
+    vocab: ["return", "returns", "refund", "refunds", "exchange", "policy", "policies", "cancel", "cancellation", "days"],
+  },
+  {
+    id: "cta",
+    label: "Main action",
+    short: "Action",
+    priority: 1,
+    needs: "The one thing a visitor should do (sign up, book a call, download)",
+    vocab: ["action", "visitor", "visitors", "people", "user", "users", "click", "button", "lead", "leads", "page", "goal", "get", "want"],
+  },
+];
+
+export const ALL_SLOTS: SlotDef[] = [...SLOTS, ...EXTRA_SLOTS];
+
 export const SLOT_BY_ID: Record<SlotId, SlotDef> = Object.fromEntries(
-  SLOTS.map((s) => [s.id, s]),
+  ALL_SLOTS.map((s) => [s.id, s]),
 ) as Record<SlotId, SlotDef>;
 
+/** Website decisions: the only slots the model is asked about. */
 export const SLOT_IDS = SLOTS.map((s) => s.id);
 
 export function isSlotId(x: unknown): x is SlotId {
-  return typeof x === "string" && (SLOT_IDS as string[]).includes(x);
+  return typeof x === "string" && ALL_SLOTS.some((s) => s.id === x);
 }

@@ -8,6 +8,9 @@ import { SAMPLES } from "@/lib/samples";
 import { computeReview } from "@/lib/status";
 import { effectiveItems, historyNote, reconcile, REPLY_MARK, replyStartOf, type DecisionState, type Decisions, type HistoryEntry, type ReplyAnswer } from "@/lib/reconcile";
 import { ReplyPanel } from "./ReplyPanel";
+import { PROJECT_LABEL } from "@/lib/projects";
+import type { ProjectType } from "@/lib/types";
+
 import type { Analysis, Item, Overrides, Progress, Review, SlotId } from "@/lib/types";
 import { AddDialog, type AddDraft } from "./AddDialog";
 import { BriefScreen } from "./BriefScreen";
@@ -24,6 +27,8 @@ import { Shortcuts } from "./Shortcuts";
 import { SlotStrip } from "./SlotStrip";
 import { Tour } from "./Tour";
 import { Chip, IconBack, IconSpark, Toast, type ToastAction } from "./ui";
+
+const PROJECT_HI: Record<ProjectType, string> = { website: "वेबसाइट", app: "मोबाइल ऐप", store: "ऑनलाइन स्टोर", landing: "लैंडिंग पेज" };
 
 const STORE_KEY = "briefready:v1";
 const TOUR_KEY = "briefready:toured";
@@ -73,7 +78,7 @@ function QuestionsPreview({ review, onOpen }: { review: Review; onOpen: () => vo
 }
 
 function AppInner() {
-  const { t, scale } = usePrefs();
+  const { t, scale, lang } = usePrefs();
   const [stage, setStage] = useState<Stage>("paste");
   const [text, setText] = useState("");
   const [baseText, setBaseText] = useState("");
@@ -187,10 +192,10 @@ function AppInner() {
   }, [restored, stage, text, baseText, reply, analysis, items, overrides, removedKeys, decisions, history]);
 
   // Reply answers wait for the user's decision before they reach the review.
-  const rec = useMemo(() => (analysis ? reconcile(analysis.text, items, analysis.vague, overrides) : null), [analysis, items, overrides]);
+  const rec = useMemo(() => (analysis ? reconcile(analysis.text, items, analysis.vague, overrides, analysis.projects) : null), [analysis, items, overrides]);
   const shown = useMemo(() => effectiveItems(items, rec, decisions), [items, rec, decisions]);
-  const review = useMemo(() => (analysis ? computeReview(shown, analysis.vague, overrides) : null), [analysis, shown, overrides]);
-  const brief = useMemo(() => (analysis && review ? composeBrief(shown, analysis.vague, review, analysis.text) : null), [analysis, shown, review]);
+  const review = useMemo(() => (analysis ? computeReview(shown, analysis.vague, overrides, analysis.projects) : null), [analysis, shown, overrides]);
+  const brief = useMemo(() => (analysis && review ? composeBrief(shown, analysis.vague, review, analysis.text, analysis.projects, analysis.outOfScope) : null), [analysis, shown, review]);
 
   // First review in this browser: show the three-step guide once.
   useEffect(() => {
@@ -282,7 +287,7 @@ function AppInner() {
         }
 
         if (opts.keepEdits && before && replyStartOf(full) === null) {
-          const after = computeReview(next, a.vague, nextOverrides);
+          const after = computeReview(next, a.vague, nextOverrides, a.projects);
           const ch = new Set<SlotId>(after.slots.filter((s) => s.status === "confirmed" && before.get(s.id) !== "confirmed").map((s) => s.id));
           setChanged(ch);
           setDiffCount(ch.size);
@@ -478,6 +483,11 @@ function AppInner() {
                           ) : (
                             <Chip tone="slate">{t("modeRules")}</Chip>
                           )}
+                          {analysis.projects && !(analysis.projects.length === 1 && analysis.projects[0] === "website") && (
+                            <Chip tone="ink" title={t("projectIs")}>
+                              {analysis.projects.map((p) => (lang === "hi" ? PROJECT_HI[p] : PROJECT_LABEL[p])).join(" + ")}
+                            </Chip>
+                          )}
                           {reply && <Chip tone="ink">{t("includesReply")}</Chip>}
                           <AnimatePresence>
                             {diffCount > 0 && (
@@ -507,6 +517,21 @@ function AppInner() {
                         }}
                       />
                     </div>
+
+                    {analysis.outOfScope && analysis.outOfScope.length > 0 && (
+                      <section className="paper mt-5 px-5 py-4" aria-label={t("oosTitle")}>
+                        <h2 className="text-[14.5px] font-semibold text-ink">{t("oosTitle")}</h2>
+                        <p className="mt-0.5 max-w-[75ch] text-[13px] text-ink-2">{t("oosSub")}</p>
+                        <ul className="mt-2.5 space-y-2">
+                          {analysis.outOfScope.map((o) => (
+                            <li key={`${o.start}-${o.what}`} className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                              <Chip tone="rose">{o.what}</Chip>
+                              <span className="font-serif text-[15px] text-ink">“{o.text}”</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    )}
 
                     {rec && <ReplyPanel rec={rec} decisions={decisions} history={history} onDecide={decide} onAcceptAll={acceptAll} onShow={showAnswer} />}
 
@@ -692,6 +717,7 @@ function AppInner() {
               text={analysis.text}
               clientSpeaker={analysis.clientSpeaker}
               vague={analysis.vague}
+              projects={analysis.projects}
               onClose={() => setAddDraft(null)}
               onAdd={(item) => {
                 setItems((its) => [...its, item].sort((x, y) => x.start - y.start));

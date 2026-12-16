@@ -1,7 +1,7 @@
 import { formatDate, formatDayMonth, formatINR } from "./format";
 import { buildQuestions, slotQuestion } from "./questions";
-import { SLOTS } from "./slots";
-import type { Item, Overrides, Review, SlotId, SlotState, SlotTag, VagueHit } from "./types";
+import { projectNoun, slotsFor } from "./projects";
+import type { Item, Overrides, ProjectType, Review, SlotId, SlotState, SlotTag, VagueHit } from "./types";
 
 export type ItemTag = "check" | "optional" | "vague" | "year" | "excluded";
 
@@ -90,7 +90,7 @@ function conflicts(slot: SlotId, items: Item[]): string | null {
   return null;
 }
 
-function evalSlot(slot: SlotId, items: Item[], vague: VagueHit[]): SlotEval {
+function evalSlot(slot: SlotId, items: Item[], vague: VagueHit[], has: Set<SlotId> = new Set()): SlotEval {
   const states = items.map((i) => ({ item: i, st: itemState(i, vague) }));
   const confirmed = states.filter((s) => s.st.status === "confirmed").map((s) => s.item);
   const tags = new Set<SlotTag>();
@@ -127,12 +127,21 @@ function evalSlot(slot: SlotId, items: Item[], vague: VagueHit[]): SlotEval {
     case "pages":
       requirement = confirmed.some((i) => i.values.counts.length > 0 || i.values.pageNames.length > 0);
       break;
+    case "payments":
+      requirement = confirmed.some((i) => i.values.payment);
+      if (!requirement) reasons.push("No payment method named");
+      break;
+    case "shipping":
+      requirement = confirmed.some((i) => i.values.fulfilment);
+      if (!requirement) reasons.push("No delivery or pickup decided");
+      break;
     case "features": {
       const inc = confirmed.filter((i) => i.polarity === "include");
       requirement = inc.length > 0 || confirmed.some((i) => i.polarity === "exclude");
       const commerce = items.some((i) => i.polarity === "include" && i.values.commerce);
       const booking = items.some((i) => i.polarity === "include" && i.values.booking);
-      if (commerce || booking) {
+      // An online store has its own Payment and Shipping decisions, so features does not repeat them.
+      if ((commerce || booking) && !has.has("payments")) {
         const pay = confirmed.some((i) => i.values.payment);
         const fulfil = !commerce || confirmed.some((i) => i.values.fulfilment);
         if (!pay || !fulfil) {
@@ -170,17 +179,20 @@ function evalSlot(slot: SlotId, items: Item[], vague: VagueHit[]): SlotEval {
 }
 
 /** Recompute every slot, the two indicators and the client questions. Pure: runs on server and client. */
-export function computeReview(items: Item[], vague: VagueHit[], overrides: Overrides = { na: {} }): Review {
-  const slots: SlotState[] = SLOTS.map((def) => {
+export function computeReview(items: Item[], vague: VagueHit[], overrides: Overrides = { na: {} }, types?: ProjectType[]): Review {
+  const defs = slotsFor(types);
+  const has = new Set(defs.map((d) => d.id));
+  const noun = projectNoun(types);
+  const slots: SlotState[] = defs.map((def) => {
     const its = items.filter((i) => i.slot === def.id);
     const vg = vague.filter((v) => v.slot === def.id);
     const naReason = overrides.na[def.id];
     if (naReason !== undefined) {
       return { id: def.id, label: def.label, priority: def.priority, status: "na", tags: [], reasons: [], items: its, vague: vg, naReason };
     }
-    const ev = evalSlot(def.id, its, vg);
+    const ev = evalSlot(def.id, its, vg, has);
     const state: SlotState = { id: def.id, label: def.label, priority: def.priority, ...ev, items: its, vague: vg };
-    if (state.status !== "confirmed") state.question = slotQuestion(state);
+    if (state.status !== "confirmed") state.question = slotQuestion(state, noun);
     return state;
   });
 

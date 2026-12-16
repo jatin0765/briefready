@@ -14,7 +14,7 @@ import { formatDayMonth, formatDate, formatINR } from "./format";
 import { splitClauses } from "./rules";
 import { SLOT_BY_ID } from "./slots";
 import { computeReview } from "./status";
-import type { Item, Overrides, Question, SlotId, SlotStatus, VagueHit } from "./types";
+import type { Item, Overrides, ProjectType, Question, SlotId, SlotStatus, VagueHit } from "./types";
 import { conceptsIn } from "./verify";
 
 /** How a reply is joined to the request before the review runs again. */
@@ -184,27 +184,28 @@ export function findConflict(slot: SlotId, text: string, earlier: Item[], reply:
  * Work out what the reply settles. `items` are all verified requirements of the combined text
  * (request + reply); `vague` the vague words of the combined text.
  */
-export function reconcile(text: string, items: Item[], vague: VagueHit[], overrides: Overrides = { na: {} }): Reconciliation | null {
+export function reconcile(text: string, items: Item[], vague: VagueHit[], overrides: Overrides = { na: {} }, types?: ProjectType[]): Reconciliation | null {
   const replyStart = replyStartOf(text);
   if (replyStart === null) return null;
 
   const earlier = items.filter((i) => i.start < replyStart);
   const fromReply = items.filter((i) => i.start >= replyStart);
   const earlierVague = vague.filter((v) => v.start < replyStart);
-  const before = computeReview(earlier, earlierVague, overrides);
+  const before = computeReview(earlier, earlierVague, overrides, types);
 
   const order: SlotId[] = [];
   for (const i of fromReply) if (!order.includes(i.slot)) order.push(i.slot);
 
-  const answers: ReplyAnswer[] = order.map((slot) => {
+  const answers: ReplyAnswer[] = order.flatMap((slot): ReplyAnswer[] => {
     const group = fromReply.filter((i) => i.slot === slot);
     const prev = earlier.filter((i) => i.slot === slot);
     const conflict = findConflict(slot, text, prev, group);
     const kept = conflict ? earlier.filter((i) => !conflict.supersedes.includes(i.id)) : earlier;
-    const after = computeReview([...kept, ...group], vague, overrides).slots.find((s) => s.id === slot)!.status;
-    const was = before.slots.find((s) => s.id === slot)!;
+    const after = computeReview([...kept, ...group], vague, overrides, types).slots.find((s) => s.id === slot)!.status;
+    const was = before.slots.find((s) => s.id === slot);
+    if (!was) return [];
     const kind: AnswerKind = conflict ? "conflict" : was.status === "confirmed" ? "adds" : "answers";
-    return {
+    return [{
       id: `r-${slot}`,
       slot,
       label: SLOT_BY_ID[slot].label,
@@ -215,7 +216,7 @@ export function reconcile(text: string, items: Item[], vague: VagueHit[], overri
       before: was.status,
       after,
       conflict,
-    };
+    }];
   });
 
   const unmatched: Span[] = [];

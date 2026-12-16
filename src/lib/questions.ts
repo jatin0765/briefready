@@ -4,8 +4,16 @@ import type { Question, SlotState } from "./types";
 const MAX_QUESTIONS = 7;
 
 /** One plain question that would settle this slot, written for the client, in English and Hinglish. */
-export function slotQuestion(s: SlotState): Question {
-  const q = (text: string, hinglish: string, why: string): Question => ({ id: `q-${s.id}`, slot: s.id, priority: s.priority, text, hinglish, why });
+export function slotQuestion(s: SlotState, noun = "website"): Question {
+  // Questions are written for a website; for an app or a store the noun changes ("What should this app achieve...").
+  const n = (t: string) =>
+    noun === "website"
+      ? t
+      : t.replace(/(?<![\p{L}])(?:[Ww]ebsite|site)(s?)(?![\p{L}])/gu, (m, plural: string) => {
+          const w = noun + plural;
+          return m[0] === "W" ? w.charAt(0).toUpperCase() + w.slice(1) : w;
+        });
+  const q = (text: string, hinglish: string, why: string): Question => ({ id: `q-${s.id}`, slot: s.id, priority: s.priority, text: n(text), hinglish: n(hinglish), why: n(why) });
   const vagueTerms = s.vague.map((v) => `“${v.term}”`);
   const conflict = s.reasons.find((r) => /^Different|both asked/.test(r));
 
@@ -119,6 +127,56 @@ export function slotQuestion(s: SlotState): Question {
       return q("Which languages should the website be in?", "Website kin languages mein honi chahiye?", "Each extra language adds content and testing work.");
     case "revisions":
       return q("How many rounds of changes should the price include?", "Price mein changes ke kitne rounds include hone chahiye?", "Revision limits keep the project on budget.");
+    case "platforms":
+      return q(
+        "Should the app be for Android, iPhone (iOS) or both?",
+        "App Android ke liye chahiye, iPhone (iOS) ke liye, ya dono?",
+        vagueTerms.length ? `${vagueTerms.join(", ")} does not name the platforms.` : "Each platform is a separate build, test and store listing.",
+      );
+    case "accounts":
+      return q(
+        "Will users need to sign up or log in? If yes, how (phone OTP, e-mail or Google)?",
+        "Kya users ko sign up ya login karna hoga? Agar haan, to kaise (phone OTP, e-mail ya Google)?",
+        "Log-in adds accounts, security and password-reset work.",
+      );
+    case "storeListing":
+      return q(
+        "Who will publish the app on the Play Store / App Store, and under whose developer account?",
+        "App ko Play Store / App Store pe kaun publish karega, aur kiske developer account se?",
+        "Store accounts have their own fees and review times.",
+      );
+    case "backend":
+      return q(
+        "Where should the app's data be kept, and do you need an admin panel to manage it?",
+        "App ka data kahan rakha jaye, aur kya use manage karne ke liye admin panel chahiye?",
+        "An admin panel and server are a large part of the work.",
+      );
+    case "products":
+      return q(
+        "What will you sell, and roughly how many products at launch?",
+        "Aap kya bechenge, aur launch pe lagbhag kitne products honge?",
+        "The number of products sets the catalogue and upload work.",
+      );
+    case "payments":
+      return q(
+        "How should customers pay: UPI, card, cash on delivery, or a mix?",
+        "Customer kaise pay karenge: UPI, card, cash on delivery, ya sab?",
+        "Each payment method needs a gateway and testing.",
+      );
+    case "shipping":
+      return q(
+        "How will orders reach customers: delivery, courier or pickup, and to which areas?",
+        "Order customer tak kaise pahunchega: delivery, courier ya pickup, aur kin areas mein?",
+        "Shipping rules change checkout and pricing.",
+      );
+    case "policies":
+      return q("What is your return, refund and exchange policy?", "Aapki return, refund aur exchange policy kya hai?", "Stores need these pages, and payment gateways ask for them.");
+    case "cta":
+      return q(
+        "What is the one thing a visitor should do on this page (sign up, book a call, download, WhatsApp you)?",
+        "Is page pe visitor ko ek kaunsa kaam karna chahiye (sign up, call book, download, ya WhatsApp)?",
+        "A landing page is built around one action.",
+      );
   }
 }
 

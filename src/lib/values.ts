@@ -142,7 +142,8 @@ export function extractValues(quote: string, ref?: Date): Values {
     pageNames: findPageNames(quote),
     reference: REFERENCE_RE.test(quote),
     payment: PAYMENT_RE.test(quote),
-    fulfilment: FULFIL_RE.test(quote),
+    // "Cash on delivery" is a way to pay, not a delivery decision.
+    fulfilment: FULFIL_RE.test(quote.replace(/cash on delivery|pay(?:ment)? on delivery/giu, "")),
     commerce: COMMERCE_RE.test(quote),
     booking: BOOKING_RE.test(quote),
   };

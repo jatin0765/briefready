@@ -10,7 +10,30 @@ export type SlotId =
   | "hosting"
   | "devices"
   | "languages"
-  | "revisions";
+  | "revisions"
+  // Mobile apps
+  | "platforms"
+  | "accounts"
+  | "storeListing"
+  | "backend"
+  // Online stores
+  | "products"
+  | "payments"
+  | "shipping"
+  | "policies"
+  // Landing pages
+  | "cta";
+
+/** The kind of project a request asks for. A request can name more than one. */
+export type ProjectType = "website" | "app" | "store" | "landing";
+
+/** Work the client asked for that is not part of building the product (a logo, social media posts...). */
+export interface OutOfScope {
+  what: string;
+  start: number;
+  end: number;
+  text: string;
+}
 
 export type Priority = 1 | 2 | 3;
 export type Polarity = "include" | "exclude";
@@ -108,6 +131,10 @@ export interface Analysis {
   notices: string[];
   /** Sentences that read like instructions to an AI (prompt-injection guard). */
   injection?: { start: number; end: number; text: string }[];
+  /** Project types found in the request (website when none is named). Missing in reviews saved before Round 3. */
+  projects?: ProjectType[];
+  /** Requests outside the product (logo design, social media posts...), listed so they are not priced by accident. */
+  outOfScope?: OutOfScope[];
   /** Why the model call failed, if it did (for the setup check; never shown to judges). */
   modelError?: string;
   ms: number;

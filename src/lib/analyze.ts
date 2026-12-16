@@ -2,6 +2,7 @@ import { findInjection, INJECTION_CHECK, insideInjection } from "./injection";
 import { findVague } from "./lexicon";
 import { extractWithModel, ModelError, type FallbackConfig, type ModelOutput } from "./model";
 import { detectProject, ruleItems } from "./rules";
+import { detectTypes, findOutOfScope, PROJECT_ASKS, PROJECT_LABEL, retarget, retargetVague, typeRuleItems, withoutOutOfScope, withTypeRules } from "./projects";
 import { clientRanges, guessClient, inRanges, parseSpeakers } from "./speakers";
 import { computeReview } from "./status";
 import type { Analysis, Item, Progress, Rejected, SlotId, VagueHit, ValueKind } from "./types";
@@ -31,19 +32,8 @@ export interface AnalyzeOptions {
   onProgress?: (p: Progress) => void;
 }
 
-/** The sentence (or line) that contains [start, end), trimmed. */
-export function sentenceAround(text: string, start: number, end: number): { start: number; end: number; text: string } | null {
-  let s = start;
-  while (s > 0 && !/[.!?।॥\n]/.test(text[s - 1])) s--;
-  let e = end;
-  while (e < text.length && !/[.!?।॥\n]/.test(text[e])) e++;
-  while (s < e && /[\s"'“”]/.test(text[s])) s++;
-  while (e > s && /[\s"'“”,]/.test(text[e - 1])) e--;
-  const lead = /^(?:hi|hello|hey|hii+|namaste)\b[^,.!\n]{0,20}[,!]\s*/i.exec(text.slice(s, e));
-  if (lead) s += lead[0].length;
-  if (e <= s) return null;
-  return { start: s, end: e, text: text.slice(s, e) };
-}
+export { sentenceAround } from "./sentence";
+import { sentenceAround } from "./sentence";
 
 /**
  * Rule items whose evidence is exact enough to stand on their own when the
@@ -101,7 +91,15 @@ export async function analyze(rawText: string, opts: AnalyzeOptions = {}): Promi
   });
   emit({ step: "rules", state: "active", detail: "Checking amounts, dates, page counts and vague words" });
   const project = detectProject(clientText);
-  if (project.appOnly) notices.push("This version reviews website requests. Mobile apps are planned for a later round, so the website checklist is shown.");
+  const projects = detectTypes(clientText);
+  if (!(projects.length === 1 && projects[0] === "website")) {
+    notices.push(
+      `Reviewed as ${projects.map((p) => PROJECT_LABEL[p].toLowerCase()).join(" + ")}, so the checklist also asks about ${projects
+        .filter((p) => p !== "website")
+        .map((p) => PROJECT_ASKS[p])
+        .join("; ")}.`,
+    );
+  }
 
   const vague = findVague(text, inClient);
   const rules = ruleItems(text, ranges);
@@ -110,7 +108,7 @@ export async function analyze(rawText: string, opts: AnalyzeOptions = {}): Promi
   let items: Item[] = [];
   let mode: Analysis["mode"] = "rules";
   let modelName: string | undefined;
-  let deliverable = project.deliverable;
+  let deliverable = project.deliverable || project.appOnly;
   let modelError: string | undefined;
 
   const call =
@@ -246,23 +244,32 @@ export async function analyze(rawText: string, opts: AnalyzeOptions = {}): Promi
   }
   deduped.sort((a, b) => a.start - b.start);
 
-  const insufficient = !deliverable && deduped.length === 0;
+  // Work outside the product (a logo, social media posts) is listed, not reviewed as a requirement.
+  const outOfScope = findOutOfScope(text, inClient);
+  const typed = retarget(withoutOutOfScope(deduped, outOfScope), projects);
+  const extra = withoutOutOfScope(typeRuleItems(text, ranges, projects, opts.now, mode === "model" ? "Found by the rule check, not by the AI. Please confirm" : undefined), outOfScope);
+  const finalItems = withTypeRules(typed, extra);
+  const finalVague = retargetVague(vague.filter((v) => inClient(v.start, v.end)), projects);
+
+  const insufficient = !deliverable && finalItems.length === 0;
   {
-    const r = computeReview(deduped, vague.filter((v) => inClient(v.start, v.end)));
+    const r = computeReview(finalItems, finalVague, { na: {} }, projects);
     emit({
       step: "decide",
       state: "done",
       detail: `Statuses set by code: ${r.coverage.confirmed} of ${r.coverage.applicable} decisions confirmed${injection.length ? `; ${injection.length} instruction-like line${injection.length === 1 ? "" : "s"} held` : ""}`,
     });
   }
-  if (!deliverable && deduped.length > 0) notices.push("No deliverable is named, so this is treated as a website request.");
+  if (!deliverable && finalItems.length > 0) notices.push("No deliverable is named, so this is treated as a website request.");
 
   return {
     text,
     mode,
     model: modelName,
-    items: deduped,
-    vague: vague.filter((v) => inClient(v.start, v.end)),
+    items: finalItems,
+    vague: finalVague,
+    projects,
+    outOfScope,
     rejected,
     speakers,
     clientSpeaker: client,

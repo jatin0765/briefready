@@ -4,8 +4,8 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { explainItem } from "@/lib/explain";
 import { guessSlot, makeUserItem } from "@/lib/manual";
-import { SLOTS } from "@/lib/slots";
-import type { Item, SlotId, VagueHit } from "@/lib/types";
+import { slotsFor } from "@/lib/projects";
+import type { Item, ProjectType, SlotId, VagueHit } from "@/lib/types";
 import { CheckList } from "./CheckList";
 import { usePrefs } from "./prefs";
 
@@ -19,6 +19,7 @@ export function AddDialog({
   text,
   clientSpeaker,
   vague,
+  projects,
   onAdd,
   onClose,
 }: {
@@ -26,10 +27,11 @@ export function AddDialog({
   text: string;
   clientSpeaker: string | null;
   vague: VagueHit[];
+  projects?: ProjectType[];
   onAdd: (item: Item) => void;
   onClose: () => void;
 }) {
-  return <AnimatePresence>{draft && <Dialog key="add" draft={draft} text={text} clientSpeaker={clientSpeaker} vague={vague} onAdd={onAdd} onClose={onClose} />}</AnimatePresence>;
+  return <AnimatePresence>{draft && <Dialog key="add" draft={draft} text={text} clientSpeaker={clientSpeaker} vague={vague} projects={projects} onAdd={onAdd} onClose={onClose} />}</AnimatePresence>;
 }
 
 function Dialog({
@@ -37,10 +39,12 @@ function Dialog({
   text,
   clientSpeaker,
   vague,
+  projects,
   onAdd,
   onClose,
 }: {
   draft: AddDraft;
+  projects?: ProjectType[];
   text: string;
   clientSpeaker: string | null;
   vague: VagueHit[];
@@ -153,7 +157,7 @@ function Dialog({
                   }}
                   className="mt-1 h-10 w-full rounded-[9px] border border-rule bg-paper-warm px-2.5 text-[14px] text-ink outline-none focus:border-ink"
                 >
-                  {SLOTS.map((s) => (
+                  {slotsFor(projects).map((s) => (
                     <option key={s.id} value={s.id}>
                       {slotLabel(s.id)}
                     </option>
