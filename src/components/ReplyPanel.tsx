@@ -160,7 +160,7 @@ export function ReplyPanel({
           <div className="flex shrink-0 flex-col items-start gap-1">
             <button
               onClick={onAcceptAll}
-              className="inline-flex h-10 items-center rounded-[10px] bg-teal px-4 text-[14px] font-semibold text-white transition-transform active:scale-[0.98]"
+              className="inline-flex h-10 items-center rounded-[10px] bg-teal px-4 text-[14px] font-semibold text-on-ink transition-transform active:scale-[0.98]"
             >
               {t("rcAcceptAll")} ({acceptable})
             </button>
