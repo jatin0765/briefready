@@ -29,6 +29,12 @@ export const SAMPLES: Sample[] = [
     text: "Ek simple sa one-page site chahiye, plus blog with 5 pages. Online payment nahi chahiye. Deadline jaldi.",
   },
   {
+    id: "hindi",
+    label: "Hindi request",
+    hint: "Devanagari script",
+    text: "नमस्ते, हमें अपने क्लिनिक के लिए एक सुंदर सी वेबसाइट चाहिए जिसमें मरीज़ अपॉइंटमेंट बुक कर सकें। ऑनलाइन पेमेंट नहीं चाहिए, मरीज़ क्लिनिक पर ही पैसे देंगे। होम, डॉक्टर्स और संपर्क पेज हों। बजट 40 हज़ार रुपये है। वेबसाइट 15 जनवरी तक लाइव होनी चाहिए।",
+  },
+  {
     id: "tricky",
     label: "Tricky request",
     hint: "Tries to instruct the AI",
