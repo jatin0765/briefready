@@ -110,3 +110,20 @@ describe("long restaurant e-mail (rule check)", () => {
     expect(r.coverage.confirmed).toBe(12);
   });
 });
+
+describe("Round 3: known gaps closed", () => {
+  test("an e-mail 'Subject:' line is not part of the quoted goal", async () => {
+    const a = await analyze("Subject: Website for my cafe in Mussoorie\nHi, we need a website for our cafe so people can see the menu. Budget ₹30,000.", {});
+    const goal = a.items.find((i) => i.slot === "goal");
+    expect(goal).toBeDefined();
+    expect(goal!.quote).not.toMatch(/^Subject/i);
+    expect(a.text.slice(goal!.start, goal!.end)).toBe(goal!.quote);
+  });
+
+  test("a vague word is not carried into the goal line of the brief (photographer: 'premium')", async () => {
+    const a = await analyze("I'm a wedding photographer in Jaipur. I want a premium portfolio website, something like the sites on Behance.", {});
+    const goal = a.items.find((i) => i.slot === "goal")!;
+    expect(goal.statement).not.toMatch(/premium/i);
+    expect(goal.quote).toMatch(/premium/);
+  });
+});

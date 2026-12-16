@@ -1,5 +1,5 @@
 import { shadow } from "./hindi";
-import { CONDITIONAL_RE, EXCLUDE_RE, OPTIONAL_RE } from "./lexicon";
+import { CONDITIONAL_RE, EXCLUDE_RE, findVague, OPTIONAL_RE } from "./lexicon";
 import type { Condition, Item, Polarity, SlotId } from "./types";
 import { extractValues } from "./values";
 import { formatINR, formatDateValue } from "./format";
@@ -33,7 +33,7 @@ export function splitClauses(text: string, ranges: [number, number][]): Clause[]
       while (s < e && /[\s,"'“”(]/.test(part[s])) s++;
       while (e > s && /[\s,"'“”)]/.test(part[e - 1])) e--;
       // Drop a leading conjunction so quotes start on a content word.
-      const lead = /^(?:(?:and|but|also|plus|or|aur|par|lekin)\s+|(?:hi|hello|hey|hii+|namaste)\b[^,.!\n]{0,20}[,!]\s*)/i.exec(part.slice(s, e));
+      const lead = /^(?:(?:and|but|also|plus|or|aur|par|lekin|और|लेकिन)\s+|(?:hi|hello|hey|hii+|namaste)\b[^,.!\n]{0,20}[,!]\s*|(?:नमस्ते|नमस्कार|प्रणाम)[^,.!।\n]{0,20}[,!]\s*|(?:subject|re|fwd?|विषय)\s*:\s*)/iu.exec(part.slice(s, e));
       if (lead) s += lead[0].length;
       if (e - s < 3) continue;
       out.push({ start: rs + s, end: rs + e, text: part.slice(s, e) });
@@ -90,6 +90,7 @@ function conditionOf(text: string): Condition {
 export function cleanClause(s: string): string {
   let t = s
     .replace(/^(?:hi|hello|hey|dear|namaste|hii+)\b[^,.!]*[,!.]?\s*/i, "")
+    .replace(/^(?:नमस्ते|नमस्कार|प्रणाम)[^,.!।]{0,20}[,!.।]?\s*/u, "")
     .replace(/^(?:so|also|and|ok|okay|basically)\s+/i, "")
     .replace(/^(?:subject|re|fwd?)\s*:\s*/i, "")
     .trim();
@@ -100,6 +101,27 @@ export function cleanClause(s: string): string {
 }
 
 const LANGS = ["English", "Hindi", "Marathi", "Tamil", "Telugu", "Bengali", "Gujarati", "Kannada", "Malayalam", "Punjabi", "Urdu", "Odia"];
+
+/**
+ * The goal line opens the brief, so a vague word that belongs to another decision ("a premium portfolio website",
+ * "ek sundar si website") is left out of it: the quote still shows the client's words, and the word is asked about
+ * under its own decision.
+ */
+function withoutVague(s: string): string {
+  const hits = findVague(s).filter((v) => v.slot !== "goal");
+  if (!hits.length) return s;
+  let out = s;
+  for (const h of [...hits].sort((a, b) => b.start - a.start)) out = out.slice(0, h.start) + out.slice(h.end);
+  const tidy = out
+    .replace(/\s+(?:sa|si|se|सा|सी|से)(?=\s)/giu, " ")
+    .replace(/\s+(?:aur|and|और)\s*$/iu, "")
+    .replace(/,?\s+(?:ekdum|bilkul|very|really|super|एकदम|बिल्कुल)\s*$/iu, "")
+    .replace(/,\s*(?:aur|and|और)?\s*$/u, "")
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+([,.])/g, "$1")
+    .trim();
+  return tidy.split(/\s+/).length >= 3 ? tidy : s;
+}
 
 /** Build a readable statement for a rule-found item. */
 function statementFor(slot: SlotId, c: Clause, polarity: Polarity): string {
@@ -164,7 +186,7 @@ function statementFor(slot: SlotId, c: Clause, polarity: Polarity): string {
       const cut = t.replace(/\s*,?\s*(?:and\s+)?(?:so\s+)?(?:we|i)?\s*(?:need|want|are looking for|looking for|require)\s+(?:a|an|the)?\s*[\p{L}\s-]{0,30}?(?:website|web ?site|site)\b.*$/iu, "");
       const tidy = cut.replace(/(?:\s*,|\s+(?:and|now|so|but|also))+\s*$/i, "");
       const words = tidy.trim().split(/\s+/).length;
-      return cleanClause(words >= 4 && tidy.length < t.length ? tidy : t);
+      return withoutVague(cleanClause(words >= 4 && tidy.length < t.length ? tidy : t));
     }
     default:
       return cleanClause(t);
