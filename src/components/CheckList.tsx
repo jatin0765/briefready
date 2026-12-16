@@ -1,6 +1,7 @@
 "use client";
 
 import type { CheckLine } from "@/lib/explain";
+import { usePrefs } from "./prefs";
 
 const MARK: Record<CheckLine["result"], { sym: string; cls: string; sr: string }> = {
   pass: { sym: "✓", cls: "bg-mint-2 text-teal", sr: "Passed" },
@@ -10,6 +11,7 @@ const MARK: Record<CheckLine["result"], { sym: string; cls: string; sr: string }
 
 /** The list of checks the code ran on one requirement. */
 export function CheckList({ lines }: { lines: CheckLine[] }) {
+  const { tx } = usePrefs();
   return (
     <ul className="space-y-1">
       {lines.map((l, i) => {
@@ -21,8 +23,8 @@ export function CheckList({ lines }: { lines: CheckLine[] }) {
             </span>
             <span>
               <span className="sr-only">{m.sr}: </span>
-              <span className={l.result === "fail" ? "text-ink" : ""}>{l.label}</span>
-              {l.detail && <span className="text-ink-3"> · {l.detail}</span>}
+              <span className={l.result === "fail" ? "text-ink" : ""}>{tx(l.label)}</span>
+              {l.detail && <span className="text-ink-3"> · {tx(l.detail)}</span>}
             </span>
           </li>
         );

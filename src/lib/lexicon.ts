@@ -15,15 +15,15 @@ interface VagueTerm {
  */
 export const VAGUE_TERMS: VagueTerm[] = [
   // Deadline
-  { pattern: "quickly|asap|as soon as possible|urgent(?:ly)?|soon|jaldi|jldi|turant|at the earliest", slot: "deadline", needs: "date" },
+  { pattern: "quickly|asap|as soon as possible|urgent(?:ly)?|soon|jaldi|jldi|jaldi se jaldi|turant|fatafat|at the earliest|jitna jaldi ho sake|जल्दी से जल्दी|जल्दी|जल्द|तुरंत|फटाफट|अर्जेंट|agle mahine|agle hafte|अगले महीने|अगले हफ़्ते|अगले हफ्ते", slot: "deadline", needs: "date" },
   // Pages and scope size
-  { pattern: "simple|basic|small|minimal|clean and simple|chhota|chota|simple sa|simple si", slot: "pages", needs: "count" },
+  { pattern: "simple|basic|small|minimal|clean and simple|chhota|chota|chhoti|choti|simple sa|simple si|सिंपल सी|सिंपल सा|सिंपल|साधारण|छोटी|छोटा|बेसिक|jitne zaroori|jitne zaruri|jitne chahiye|जितने ज़रूरी|जितने जरूरी|जितने चाहिए", slot: "pages", needs: "count" },
   // Design
-  { pattern: "modern|sleek|attractive|beautiful|professional(?:-| )looking|premium|fancy|stylish|trendy|cool|accha dikhne wala|achha dikhne wala|mast", slot: "design", needs: "reference" },
+  { pattern: "modern|sleek|attractive|beautiful|professional(?:-| )looking|premium|fancy|stylish|trendy|cool|accha dikhne wala|achha dikhne wala|acchi dikhne wali|achhi dikhne wali|mast|badhiya|badiya|sundar|jhakaas|मॉडर्न|आधुनिक|सुंदर|सुन्दर|आकर्षक|प्रीमियम|बढ़िया|अच्छी दिखने वाली|अच्छा दिखने वाला|स्टाइलिश", slot: "design", needs: "reference" },
   // Budget
-  { pattern: "flexible|negotiable|reasonable|affordable|cheap|low cost|kam budget|budget friendly|budget-friendly|let'?s discuss|we can discuss|dekh lenge", slot: "budget", needs: "amount" },
+  { pattern: "flexible|negotiable|reasonable|affordable|cheap|low cost|kam budget|kam paise|kam paison|sasta|sasti|budget friendly|budget-friendly|let'?s discuss|we can discuss|dekh lenge|baat kar lenge|baad me batayenge|baad mein batayenge|सस्ता|सस्ती|कम बजट|कम पैसे|बजट फ्लेक्सिबल|फ्लेक्सिबल|देख लेंगे|बात कर लेंगे|बाद में बताएंगे|बाद में बताएँगे", slot: "budget", needs: "amount" },
   // Features
-  { pattern: "user[- ]friendly|easy to use|seamless|smooth|all features|everything|etc\\.?|and so on", slot: "features", needs: "decision" },
+  { pattern: "user[- ]friendly|easy to use|seamless|smooth|all features|everything|etc\\.?|and so on|sab kuch|sabkuch|saare features|सब कुछ|सारे फीचर्स|वगैरह|आदि", slot: "features", needs: "decision" },
   // Devices
   { pattern: "all devices|works everywhere", slot: "devices", needs: "decision" },
 ];
@@ -46,7 +46,7 @@ export function findVague(text: string, allowed?: (start: number, end: number) =
       // "budget is flexible" context: only treat generic words as budget-vague near "budget"
       if (t.slot === "budget" && /^(flexible|reasonable|negotiable)$/i.test(m[0])) {
         const near = text.slice(Math.max(0, start - 40), end + 40).toLowerCase();
-        if (!/budget|price|cost|pay|rate|charges?|paisa|paise|rs|₹/.test(near)) continue;
+        if (!/budget|price|cost|pay|rate|charges?|paisa|paise|rs|₹|बजट|कीमत|पैसे|रुपये/.test(near)) continue;
       }
       if (t.slot === "pages") {
         const next = text.slice(end, end + 20).toLowerCase();
@@ -70,11 +70,11 @@ export function findVague(text: string, allowed?: (start: number, end: number) =
   return out;
 }
 
-/** Words that mark something as not wanted (English and Hinglish). */
+/** Words that mark something as not wanted (English, Hinglish and Hindi). */
 export const EXCLUDE_RE =
-  /(?<![\p{L}\p{M}])(?:no|don'?t|do not|without|nahi|nahin|nhi|mat|skip|exclude|excluding|except|not (?:needed|required|wanted|necessary|interested|planned)|(?:doesn'?t|does not|not) (?:want|need|require|include|add)|not (?:\p{L}+ ){0,2}(?:needed|required|wanted|necessary))(?![\p{L}\p{M}])/iu;
+  /(?<![\p{L}\p{M}])(?:no|don'?t|do not|without|nahi|nahin|nhi|mat|nahi chahiye|zarurat nahi|zaroorat nahi|नहीं|नही|मत|बिना|ज़रूरत नहीं|जरूरत नहीं|skip|exclude|excluding|except|not (?:needed|required|wanted|necessary|interested|planned)|(?:doesn'?t|does not|not) (?:want|need|require|include|add)|not (?:\p{L}+ ){0,2}(?:needed|required|wanted|necessary))(?![\p{L}\p{M}])/iu;
 
 /** Words that make a requirement optional or conditional. */
 export const OPTIONAL_RE =
-  /(?<![\p{L}\p{M}])(?:maybe|perhaps|optional|optionally|if possible|nice to have|could also|might|later|in future|future me|baad me|ho sake to|ho sake toh|if budget allows)(?![\p{L}\p{M}])/iu;
-export const CONDITIONAL_RE = /(?<![\p{L}\p{M}])(?:if|unless|agar|depending on|depends on)(?![\p{L}\p{M}])/iu;
+  /(?<![\p{L}\p{M}])(?:maybe|perhaps|optional|optionally|if possible|nice to have|could also|might|later|in future|future me|baad me|baad mein|ho sake to|ho sake toh|shayad|if budget allows|शायद|बाद में|हो सके तो|आगे चलकर)(?![\p{L}\p{M}])/iu;
+export const CONDITIONAL_RE = /(?<![\p{L}\p{M}])(?:if|unless|agar|depending on|depends on|अगर|यदि)(?![\p{L}\p{M}])/iu;

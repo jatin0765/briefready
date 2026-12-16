@@ -1,3 +1,4 @@
+import { devanagariSynonyms, shadow } from "./hindi";
 import { findQuote } from "./quote";
 import { normalize } from "./normalize";
 import { SLOT_BY_ID } from "./slots";
@@ -75,7 +76,8 @@ export interface SupportResult {
 
 /** Feature concepts (payment, booking, ordering...) named in a text. */
 export function conceptsIn(text: string): string[] {
-  return Object.entries(CONCEPTS).filter(([, re]) => re.test(text)).map(([k]) => k);
+  const t = shadow(text);
+  return Object.entries(CONCEPTS).filter(([, re]) => re.test(t)).map(([k]) => k);
 }
 
 /**
@@ -112,6 +114,7 @@ export function supportCheck(statement: string, quote: string, slot: SlotId): Su
   for (const w of words(quote)) {
     quoteStems.add(stem(w));
     for (const syn of HINGLISH[w] ?? []) quoteStems.add(stem(syn));
+    for (const syn of devanagariSynonyms(w)) quoteStems.add(stem(syn));
   }
   const vocab = new Set(SLOT_BY_ID[slot].vocab.map(stem));
   // Digits are covered by the number check above, so only words are compared here.
@@ -121,8 +124,10 @@ export function supportCheck(statement: string, quote: string, slot: SlotId): Su
   const missingWords = required.filter((w) => !quoteStems.has(stem(w)));
   const numbers = { checked: sNums, missing: missingNums };
   const wordsInfo = { required: required.length, found: found.length, missing: missingWords };
-  const named = Object.entries(CONCEPTS).filter(([, re]) => re.test(statement));
-  const concepts = { checked: named.map(([k]) => k), missing: named.filter(([, re]) => !re.test(quote)).map(([k]) => k) };
+  const sStatement = shadow(statement);
+  const sQuote = shadow(quote);
+  const named = Object.entries(CONCEPTS).filter(([, re]) => re.test(sStatement));
+  const concepts = { checked: named.map(([k]) => k), missing: named.filter(([, re]) => !re.test(sQuote)).map(([k]) => k) };
 
   if (missingNums.length) {
     return { ok: false, reason: `“${missingNums[0].toLocaleString("en-IN")}” is not in the client's words`, numbers, words: wordsInfo, concepts };

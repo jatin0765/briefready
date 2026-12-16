@@ -150,6 +150,8 @@ export interface Question {
   text: string;
   /** The same question in Hinglish, for clients who write that way. */
   hinglish: string;
+  /** The same question in Hindi (Devanagari). Missing in reviews saved before Round 3. */
+  hindi?: string;
   why: string;
 }
 

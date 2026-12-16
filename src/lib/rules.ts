@@ -1,3 +1,4 @@
+import { shadow } from "./hindi";
 import { CONDITIONAL_RE, EXCLUDE_RE, OPTIONAL_RE } from "./lexicon";
 import type { Condition, Item, Polarity, SlotId } from "./types";
 import { extractValues } from "./values";
@@ -69,7 +70,8 @@ const DEVICES_HINT = W("mobile|mobiles|responsive|phone|phones|tablet|tablets|de
 const LANG_HINT = W("english|hindi|marathi|tamil|telugu|bengali|bangla|gujarati|kannada|malayalam|punjabi|urdu|odia|bilingual|multilingual|multi-lingual|languages?");
 const REVISION_HINT = W("revisions?|rounds? of (?:changes|edits|feedback)|changes? (?:included|allowed)|iterations?|corrections?");
 
-export function detectProject(text: string): { deliverable: boolean; appOnly: boolean } {
+export function detectProject(raw: string): { deliverable: boolean; appOnly: boolean } {
+  const text = shadow(raw);
   const deliverable = DELIVERABLE.test(text);
   return { deliverable, appOnly: !deliverable && APP_ONLY.test(text) };
 }
@@ -230,10 +232,12 @@ const RULES: SlotRule[] = [
 export function ruleItems(text: string, ranges: [number, number][]): Item[] {
   const items: Item[] = [];
   for (const c of splitClauses(text, ranges)) {
+    // Rules read a Latin reading copy, so Devanagari and Hinglish clauses are understood; the quote stays the client's own words.
+    const sc = { ...c, text: shadow(c.text) };
     for (const r of RULES) {
-      if (!r.test(c)) continue;
-      const polarity = polarityOf(c.text);
-      const condition = conditionOf(c.text);
+      if (!r.test(sc)) continue;
+      const polarity = polarityOf(sc.text);
+      const condition = conditionOf(sc.text);
       const base = statementFor(r.slot, c, polarity);
       items.push({
         id: `r${c.start}-${r.slot}`,

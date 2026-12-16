@@ -16,7 +16,7 @@ const STEPS: { id: StepId; key: StringKey }[] = [
 
 /** Live scan: a reading line passes over the client's words while the server's real steps arrive. */
 export function Loading({ text, progress }: { text: string; progress: Progress[] }) {
-  const { t } = usePrefs();
+  const { t, tx } = usePrefs();
   // Latest event per step.
   const last = new Map<StepId, Progress>();
   for (const p of progress) last.set(p.step, p);
@@ -83,7 +83,7 @@ export function Loading({ text, progress }: { text: string; progress: Progress[]
                       transition={{ duration: 0.18 }}
                       className={`mt-0.5 text-[12.5px] leading-snug ${state === "warn" ? "text-amber-ink" : "text-ink-3"}`}
                     >
-                      {ev?.detail ?? (state === "active" ? "…" : t("pWaiting"))}
+                      {ev?.detail ? tx(ev.detail) : state === "active" ? "…" : t("pWaiting")}
                     </motion.div>
                   </AnimatePresence>
                 </div>

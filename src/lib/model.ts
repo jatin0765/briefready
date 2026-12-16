@@ -70,13 +70,13 @@ const SLOT_HINTS: Record<string, string> = {
 const SLOT_GUIDE = SLOTS.map((s) => `- ${s.id}: ${s.label}. ${SLOT_HINTS[s.id] ?? s.needs}`).join("\n");
 
 export const SYSTEM_PROMPT = `You extract project requirements from a client's message to a web agency or freelancer.
-The message may be in English, Hindi written in Latin letters (Hinglish), or both.
+The message may be in English, Hindi written in Latin letters (Hinglish), Hindi in Devanagari script, or a mix.
 
 Return every requirement the client actually states, one per item, sorted into these slots:
 ${SLOT_GUIDE}
 
 Rules:
-1. quote must be copied character for character from the client's text: the shortest span (usually 3 to 15 words) that states the requirement. Never paraphrase, translate or join separate parts in a quote.
+1. quote must be copied character for character from the client's text, in the client's own script (Devanagari stays Devanagari): the shortest span (usually 3 to 15 words) that states the requirement. Never paraphrase, translate, transliterate or join separate parts in a quote.
 2. statement restates only what the quote says, as a short requirement in plain English (at most 10 words, for example "Online cake ordering" or "Show the menu and photos"). Every fact in the statement (names, places, numbers, features) must be inside the quote, so choose a quote long enough to contain them. Do not add numbers, dates, years, names or features that are not in the quote. Do not guess.
 3. One requirement per item. If one sentence states two things (for example a page list and a device need), make two items with two quotes.
 4. polarity "exclude" when the client rules something out ("no online payment", "payment nahi chahiye").

@@ -27,6 +27,7 @@ export interface Brief {
   checklist: { text: string; confirmed: boolean }[];
   questions: string[];
   questionsHinglish: string[];
+  questionsHindi: string[];
   status: string;
   /** "Website", "Mobile app", "Website + Mobile app"... */
   project: string;
@@ -142,6 +143,7 @@ export function composeBrief(items: Item[], vague: VagueHit[], review: Review, r
     checklist,
     questions: review.questions.map((q) => q.text),
     questionsHinglish: review.questions.map((q) => q.hinglish),
+    questionsHindi: review.questions.map((q) => q.hindi ?? q.hinglish),
     status,
     project: projects.map((p) => PROJECT_LABEL[p]).join(" + "),
     outOfScope: outOfScope.map((o) => ({ what: o.what, quote: o.text })),

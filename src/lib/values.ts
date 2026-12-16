@@ -1,4 +1,5 @@
 import * as chrono from "chrono-node";
+import { shadow } from "./hindi";
 import type { DateValue, Values } from "./types";
 
 const NUM_WORDS: Record<string, number> = {
@@ -133,7 +134,9 @@ const COMMERCE_RE =
   /(?<![\p{L}\p{M}])(?:order|orders|ordering|buy|purchase|shop|cart|checkout|e-?commerce|sell|selling)(?![\p{L}\p{M}])/iu;
 const BOOKING_RE = /(?<![\p{L}\p{M}])(?:book|booking|bookings|appointments?|reserve|reservation|reservations|schedule a)(?![\p{L}\p{M}])/iu;
 
-export function extractValues(quote: string, ref?: Date): Values {
+export function extractValues(raw: string, ref?: Date): Values {
+  // Devanagari digits, Hindi month names and "50 हज़ार" are read through a Latin reading copy.
+  const quote = shadow(raw);
   return {
     amounts: findAmounts(quote),
     counts: findCounts(quote),
@@ -150,7 +153,8 @@ export function extractValues(quote: string, ref?: Date): Values {
 }
 
 /** Numbers that appear in a piece of text, normalised (for support checks). */
-export function numbersIn(text: string): number[] {
+export function numbersIn(raw: string): number[] {
+  const text = shadow(raw);
   const set = new Set<number>([...findAmounts(text), ...findCounts(text)]);
   for (const m of text.matchAll(/\d+(?:[.,]\d+)*/g)) set.add(Number(m[0].replace(/,/g, "")));
   return [...set];

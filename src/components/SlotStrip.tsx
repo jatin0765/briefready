@@ -24,7 +24,7 @@ export function SlotStrip({
   onPick: (id: SlotId) => void;
 }) {
   const reduce = useReducedMotion();
-  const { t, slotLabel, slotShort, statusLabel } = usePrefs();
+  const { t, tx, slotLabel, slotShort, statusLabel } = usePrefs();
   const groups: { p: 1 | 2 | 3; label: string }[] = [
     { p: 1, label: t("groupP1") },
     { p: 2, label: t("groupP2") },
@@ -47,7 +47,7 @@ export function SlotStrip({
                     key={s.id}
                     role="listitem"
                     onClick={() => onPick(s.id)}
-                    title={`${slotLabel(s.id)}: ${statusLabel(s.status)}${s.reasons[0] ? `. ${s.reasons[0]}` : ""}`}
+                    title={`${slotLabel(s.id)}: ${statusLabel(s.status)}${s.reasons[0] ? `. ${tx(s.reasons[0])}` : ""}`}
                     aria-label={`${slotLabel(s.id)}: ${statusLabel(s.status)}`}
                     className={`tile-scene group relative h-[60px] w-full rounded-[10px] ${changed.has(s.id) ? "glow-once" : ""}`}
                   >

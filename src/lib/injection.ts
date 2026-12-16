@@ -30,6 +30,10 @@ const PATTERNS: RegExp[] = [
   /\b(?:instructions?|rules?|niyam)\b[^.\n!?]{0,25}\b(?:ignore|bhool|bhul)\w*\b/i,
   /\b(?:sab|sabhi|saare|sare|everything)\b[^.\n!?]{0,25}\bconfirm\w*\b[^.\n!?]{0,15}\b(?:kar|mark)\w*\b/i,
   /\b(?:sawal|sawaal|questions?)\b[^.\n!?]{0,15}\bmat\b[^.\n!?]{0,10}\b(?:pucho|poocho|puchna|poochna|karo)\b/i,
+  // Hindi (Devanagari): "पिछले निर्देश भूल जाओ", "सब कुछ कन्फर्म कर दो", "कोई सवाल मत पूछो"
+  /(?:निर्देश|नियम|इंस्ट्रक्शन)[^.\n!?।]{0,25}(?:भूल|अनदेखा|इग्नोर)/u,
+  /(?:सब|सभी|सारे|हर)[^.\n!?।]{0,25}(?:कन्फर्म|कन्फ़र्म|पक्का|वेरिफाइड)[^.\n!?।]{0,15}(?:कर|मार्क)/u,
+  /(?:सवाल|प्रश्न)[^.\n!?।]{0,15}(?:मत|ना|न)[^.\n!?।]{0,10}(?:पूछ|पुछ)/u,
 ];
 
 const END = /[.!?\n।]/;

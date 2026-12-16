@@ -6,6 +6,7 @@ import { composeBrief } from "@/lib/brief";
 import { applyEdit, guessSlot } from "@/lib/manual";
 import { SAMPLES } from "@/lib/samples";
 import { computeReview } from "@/lib/status";
+import { questionIn } from "@/lib/questions";
 import { effectiveItems, historyNote, reconcile, REPLY_MARK, replyStartOf, type DecisionState, type Decisions, type HistoryEntry, type ReplyAnswer } from "@/lib/reconcile";
 import { ReplyPanel } from "./ReplyPanel";
 import { PROJECT_LABEL } from "@/lib/projects";
@@ -64,7 +65,7 @@ function QuestionsPreview({ review, onOpen }: { review: Review; onOpen: () => vo
         {qs.map((q, i) => (
           <motion.li key={q.id} layout initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.5 + i * 0.05 }} className="flex gap-3 text-[14px] leading-snug text-ink-2">
             <span className="w-4 shrink-0 text-right font-serif font-semibold text-ink-3 tabular-nums">{i + 1}</span>
-            <span>{qlang === "hinglish" ? q.hinglish : q.text}</span>
+            <span>{questionIn(q, qlang)}</span>
           </motion.li>
         ))}
       </ol>
@@ -78,7 +79,7 @@ function QuestionsPreview({ review, onOpen }: { review: Review; onOpen: () => vo
 }
 
 function AppInner() {
-  const { t, scale, lang } = usePrefs();
+  const { t, tx, scale, lang } = usePrefs();
   const [stage, setStage] = useState<Stage>("paste");
   const [text, setText] = useState("");
   const [baseText, setBaseText] = useState("");
@@ -525,7 +526,7 @@ function AppInner() {
                         <ul className="mt-2.5 space-y-2">
                           {analysis.outOfScope.map((o) => (
                             <li key={`${o.start}-${o.what}`} className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                              <Chip tone="rose">{o.what}</Chip>
+                              <Chip tone="rose">{tx(o.what)}</Chip>
                               <span className="font-serif text-[15px] text-ink">“{o.text}”</span>
                             </li>
                           ))}
@@ -539,7 +540,7 @@ function AppInner() {
                       <div className="mt-5 space-y-2">
                         {analysis.notices.map((n) => (
                           <div key={n} className="rounded-[10px] border border-rule bg-paper px-4 py-2.5 text-[13.5px] text-ink-2">
-                            {n}
+                            {tx(n)}
                           </div>
                         ))}
                         {analysis.insufficient && (
@@ -560,7 +561,7 @@ function AppInner() {
                                   <li key={i} className="text-[13px]">
                                     <span className="text-ink line-through decoration-rose/60">{r.statement}</span>{" "}
                                     <span className="text-ink-3">
-                                      “{r.quote}”, {r.reason}
+                                      “{r.quote}”, {tx(r.reason)}
                                     </span>
                                   </li>
                                 ))}

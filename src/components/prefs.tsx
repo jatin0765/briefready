@@ -1,5 +1,6 @@
 "use client";
 
+import { toHindi } from "@/lib/hi-text";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { SLOT_BY_ID } from "@/lib/slots";
 import { SLOT_LABEL_HI, STATUS_LABEL, STRINGS, type Lang, type StringKey } from "@/lib/strings";
@@ -7,7 +8,7 @@ import type { SlotId, SlotStatus } from "@/lib/types";
 import { PREFS_KEY as KEY } from "@/lib/theme-script";
 
 export type Theme = "light" | "dark" | "system";
-export type QLang = "en" | "hinglish";
+export type QLang = "en" | "hinglish" | "hindi";
 
 interface Prefs {
   theme: Theme;
@@ -26,6 +27,8 @@ interface PrefsCtx extends Prefs {
   slotShort: (id: SlotId) => string;
   slotNeeds: (id: SlotId) => string;
   statusLabel: (s: SlotStatus) => string;
+  /** An engine message ("Why?" lines, reasons, progress, notices) in the interface language. */
+  tx: (s: string) => string;
   resolvedTheme: "light" | "dark";
 }
 
@@ -85,6 +88,7 @@ export function PrefsProvider({ children }: { children: React.ReactNode }) {
       slotShort: (id) => (hi ? SLOT_LABEL_HI[id].short : SLOT_BY_ID[id].short),
       slotNeeds: (id) => (hi ? SLOT_LABEL_HI[id].needs : SLOT_BY_ID[id].needs),
       statusLabel: (s) => STATUS_LABEL[prefs.lang][s],
+      tx: (s) => (hi ? toHindi(s) : s),
     };
   }, [prefs, resolvedTheme, update]);
 

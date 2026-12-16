@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Wordmark } from "@/components/Header";
-import { CASES, P1_SLOTS } from "@/lib/eval/cases";
+import { CASES, P1_SLOTS, type EvalCase } from "@/lib/eval/cases";
+import { HINGLISH_CASES } from "@/lib/eval/hinglish-cases";
 import { RECORDED_RUN } from "@/lib/eval/recorded";
 import { runEval } from "@/lib/eval/run";
 import { SLOT_BY_ID } from "@/lib/slots";
@@ -18,6 +19,55 @@ async function ruleEval() {
   "use cache";
   const out = await runEval({ withPlain: false });
   return { ...out, computedAt: new Date().toISOString() };
+}
+
+/** The Round 3 Hinglish and Devanagari set, rule check only. */
+async function hinglishEval() {
+  "use cache";
+  return runEval({ withPlain: false, cases: HINGLISH_CASES });
+}
+
+type RuleRun = Awaited<ReturnType<typeof runEval>>;
+
+function RuleTable({ ev, cases }: { ev: RuleRun; cases: EvalCase[] }) {
+  return (
+    <div className="paper mt-6 overflow-x-auto">
+      <table className="w-full min-w-[700px] text-left text-[14px]">
+        <thead>
+          <tr className="border-b border-rule-2 text-[12.5px] text-ink-3">
+            <th className="px-5 py-3 font-semibold">Request</th>
+            {P1_SLOTS.map((s) => (
+              <th key={s} className="px-1.5 py-3 text-center font-semibold">
+                {SLOT_BY_ID[s].short}
+              </th>
+            ))}
+            <th className="px-5 py-3 text-right font-semibold">Match</th>
+          </tr>
+        </thead>
+        <tbody>
+          {ev.results.map((r) => {
+            const c = cases.find((x) => x.id === r.id)!;
+            return (
+              <tr key={r.id} className="border-b border-rule-2 align-top last:border-0">
+                <td className="max-w-[420px] px-5 py-2.5">
+                  <details className="group">
+                    <summary className="cursor-pointer list-none text-ink">
+                      <span className="font-semibold">{r.id}</span> <span className="text-ink-3 group-open:hidden">· {c.text.slice(0, 56).replace(/\s+\S*$/, "")}…</span>
+                    </summary>
+                    <p className="mt-2 font-serif text-[14.5px] leading-relaxed whitespace-pre-wrap text-ink-2 italic">{c.text}</p>
+                  </details>
+                </td>
+                {P1_SLOTS.map((s) => (
+                  <Cell key={s} got={r.br.status[s]} want={c.gold[s]} />
+                ))}
+                <td className="px-5 py-2.5 text-right font-semibold text-ink tabular-nums">{r.br.correct}/5</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 const LETTER = { confirmed: "C", unclear: "U", missing: "M", na: "–" } as const;
@@ -47,6 +97,8 @@ function Cell({ got, want }: { got: string; want: string }) {
 export default async function EvaluationPage() {
   const ev = await ruleEval();
   const b = ev.briefready;
+  const hev = await hinglishEval();
+  const hb = hev.briefready;
   const computed = new Date(ev.computedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 
   return (
@@ -160,6 +212,29 @@ export default async function EvaluationPage() {
             </table>
           </div>
           <p className="mt-3 text-[13px] text-ink-3">C = Confirmed, U = Unclear, M = Missing. Open a row to read the request.</p>
+        </section>
+
+        {/* Round 3: Hinglish and Devanagari */}
+        <section className="mt-16">
+          <h2 className="font-serif text-[28px] leading-tight font-semibold text-ink">Hinglish and Hindi (Devanagari) requests</h2>
+          <p className="mt-2 max-w-[70ch] text-[15px] leading-relaxed text-ink-2">
+            Ten more requests added in Round 3: Hinglish in Latin letters, Hindi in Devanagari, and mixed scripts, including a chat and a line that tries to instruct the AI. Same labelling rules, AI switched off.
+            Labels were written before the first run, which scored 46 of 50 with no false Confirmed; two Hindi phrases were then added to the vague-word list. Like the English set, this is a development set written and labelled by us, not a held-out score.
+          </p>
+          <div className="mt-6 grid gap-4 sm:grid-cols-3">
+            {[
+              [`${hb.p1Correct} / ${hev.p1Decisions}`, "decisions match our labels"],
+              [String(hb.falseConfirmed), "marked Confirmed when they are not"],
+              [String(hb.inventedNumbersInBrief), "numbers in the brief the client never wrote"],
+            ].map(([n, l]) => (
+              <div key={l} className="paper px-5 py-4">
+                <div className="font-serif text-[32px] leading-none font-semibold text-ink tabular-nums">{n}</div>
+                <div className="mt-2 text-[13.5px] leading-snug text-ink-2">{l}</div>
+              </div>
+            ))}
+          </div>
+          <RuleTable ev={hev} cases={HINGLISH_CASES} />
+          <p className="mt-3 text-[13px] text-ink-3">The two misses are on one Hinglish line that asks for a gallery and a form, rules out a blog and says “maybe later” in a single clause: the rule check marks both decisions Unclear, the safe direction.</p>
         </section>
 
         {/* Other automated checks */}

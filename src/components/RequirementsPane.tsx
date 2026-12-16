@@ -1,5 +1,6 @@
 "use client";
 
+import { questionIn } from "@/lib/questions";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { explainItem } from "@/lib/explain";
@@ -49,7 +50,7 @@ function ItemRow({
   onCancel: () => void;
   onRemove: () => void;
 }) {
-  const { t } = usePrefs();
+  const { t, tx } = usePrefs();
   const st = itemState(item, vague);
   const [why, setWhy] = useState(false);
   const [draft, setDraft] = useState(item.statement);
@@ -127,10 +128,10 @@ function ItemRow({
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               {st.tags.map((tg) => (
                 <Chip key={tg} tone={TAG_TONE[tg]}>
-                  {tg === "vague" && st.vague[0] ? `Vague: “${st.vague[0].term}”` : TAG_TEXT[tg]}
+                  {tg === "vague" && st.vague[0] ? `${tx("Vague")}: “${st.vague[0].term}”` : tx(TAG_TEXT[tg])}
                 </Chip>
               ))}
-              {item.checks[0] && st.status === "unclear" && !slotConfirmed && <span className="text-[12px] text-amber-ink">{item.checks[0]}</span>}
+              {item.checks[0] && st.status === "unclear" && !slotConfirmed && <span className="text-[12px] text-amber-ink">{tx(item.checks[0])}</span>}
               {item.edited && <Chip tone="slate">{t("edited")}</Chip>}
               {item.userConfirmed && <Chip tone="teal">{t("confirmedByYou")}</Chip>}
               {slotConfirmed && st.status === "unclear" && <Chip tone="teal">{t("settledLater")}</Chip>}
@@ -181,7 +182,7 @@ function ItemRow({
 }
 
 function WhyPanel({ item, vague }: { item: Item; vague: VagueHit[] }) {
-  const { t } = usePrefs();
+  const { t, tx } = usePrefs();
   const ex = explainItem(item, vague);
   return (
     <div className="mt-2.5 rounded-[9px] border border-rule-2 bg-paper px-3 py-2.5">
@@ -195,7 +196,7 @@ function WhyPanel({ item, vague }: { item: Item; vague: VagueHit[] }) {
 }
 
 function NaControl({ onSet }: { onSet: (reason: string) => void }) {
-  const { t } = usePrefs();
+  const { t, tx } = usePrefs();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   if (!open) {
@@ -237,7 +238,7 @@ function NaControl({ onSet }: { onSet: (reason: string) => void }) {
 }
 
 function SlotBlock({ slot, vague, activeSlot, props, qlang }: { slot: SlotState; vague: VagueHit[]; activeSlot: SlotId | null; props: PaneProps; qlang: string }) {
-  const { t, slotLabel, slotNeeds } = usePrefs();
+  const { t, tx, slotLabel, slotNeeds } = usePrefs();
   const ref = useRef<HTMLDivElement>(null);
   const active = activeSlot === slot.id;
   useEffect(() => {
@@ -279,7 +280,7 @@ function SlotBlock({ slot, vague, activeSlot, props, qlang }: { slot: SlotState;
               {t("notMentioned")} {slotNeeds(slot.id).charAt(0).toLowerCase() + slotNeeds(slot.id).slice(1)}.
             </span>
           ) : (
-            <span className="text-amber-ink">{slot.reasons.join(" · ")}</span>
+            <span className="text-amber-ink">{slot.reasons.map(tx).join(" · ")}</span>
           )}
         </div>
       )}
@@ -308,7 +309,7 @@ function SlotBlock({ slot, vague, activeSlot, props, qlang }: { slot: SlotState;
       {slot.question && slot.status !== "na" && (
         <div className="mx-1 mt-1.5 mb-1 rounded-[8px] bg-desk/80 px-3 py-2 text-[13px] leading-snug text-ink-2">
           <span className="font-semibold text-ink">{t("ask")} </span>
-          {qlang === "hinglish" ? slot.question.hinglish : slot.question.text}
+          {questionIn(slot.question, qlang)}
         </div>
       )}
     </motion.div>

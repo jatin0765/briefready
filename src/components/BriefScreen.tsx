@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { briefToMarkdown, briefToText, type Brief } from "@/lib/brief";
+import { STRINGS } from "@/lib/strings";
 import type { Review } from "@/lib/types";
 import { Readiness } from "./Indicators";
 import { usePrefs } from "./prefs";
@@ -144,8 +145,8 @@ export function BriefScreen({
   sampleReply?: string;
   toast: (m: string) => void;
 }) {
-  const { t, qlang, setQLang, lang } = usePrefs();
-  const source = qlang === "hinglish" ? brief.questionsHinglish : brief.questions;
+  const { t, tx, qlang, setQLang, lang, slotLabel } = usePrefs();
+  const source = qlang === "hinglish" ? brief.questionsHinglish : qlang === "hindi" ? (brief.questionsHindi ?? brief.questionsHinglish) : brief.questions;
   const [questions, setQuestions] = useState<string[]>(source);
   const [textMode, setTextMode] = useState(false);
   const [freeText, setFreeText] = useState("");
@@ -157,7 +158,9 @@ export function BriefScreen({
 
   const clean = questions.filter((q) => q.trim());
   const questionsText = () => clean.map((q, i) => `${i + 1}. ${q}`).join("\n");
-  const waText = `${t("greeting")}\n\n${questionsText()}\n\n${t("signoff")}`;
+  // The message to the client is in the language of the questions, whatever language the interface uses.
+  const msgLang = qlang === "hindi" ? "hi" : qlang === "en" ? "en" : lang;
+  const waText = `${STRINGS[msgLang].greeting}\n\n${questionsText()}\n\n${STRINGS[msgLang].signoff}`;
   const today = new Date().toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN", { day: "numeric", month: "long", year: "numeric" });
 
   let n = 0;
@@ -236,7 +239,7 @@ export function BriefScreen({
                   <dl className="mt-3 divide-y divide-rule-2">
                     {brief.confirmed.map((g) => (
                       <div key={g.slot} className="grid gap-1 py-3 sm:grid-cols-[160px_1fr]">
-                        <dt className="font-sans text-[13px] text-ink-3">{g.label}</dt>
+                        <dt className="font-sans text-[13px] text-ink-3">{slotLabel(g.slot)}</dt>
                         <dd className="space-y-2">
                           {g.lines.map((l) => (
                             <div key={l.id} className="text-[17px] leading-snug">
@@ -286,7 +289,7 @@ export function BriefScreen({
                   <ul className="mt-3 divide-y divide-rule-2 font-sans">
                     {brief.outOfScope.map((o) => (
                       <li key={o.quote + o.what} className="grid gap-1 py-2.5 sm:grid-cols-[160px_1fr]">
-                        <span className="text-[13px] text-ink-3">{o.what}</span>
+                        <span className="text-[13px] text-ink-3">{tx(o.what)}</span>
                         <span className="font-serif text-[15.5px] text-ink">“{o.quote}”</span>
                       </li>
                     ))}
@@ -313,9 +316,9 @@ export function BriefScreen({
                   <ul className="mt-3 divide-y divide-rule-2 font-sans">
                     {brief.unclear.map((x) => (
                       <li key={x.slot} className="grid gap-1 py-2.5 sm:grid-cols-[160px_1fr]">
-                        <span className="text-[13px] text-ink-3">{x.label}</span>
+                        <span className="text-[13px] text-ink-3">{slotLabel(x.slot)}</span>
                         <span className="text-[14px] text-ink">
-                          {x.reason}
+                          {tx(x.reason)}
                           {x.quote && !x.reason.includes(x.quote) && (
                             <span className="mt-0.5 block text-[12.5px] text-ink-3">
                               {t("clientSaid")} “{x.quote}”
@@ -336,7 +339,7 @@ export function BriefScreen({
                   <ul className="mt-3 flex flex-wrap gap-2 font-sans">
                     {brief.missing.map((x) => (
                       <li key={x.slot} className="rounded-[8px] border border-dashed border-ink/25 px-3 py-1.5 text-[13.5px] text-ink">
-                        {x.label}
+                        {slotLabel(x.slot)}
                         <span className="ml-1.5 text-[12px] text-ink-3">· {t("briefNotMentioned")}</span>
                       </li>
                     ))}
@@ -396,7 +399,7 @@ export function BriefScreen({
                 {t("questionsToSend")} <span className="font-normal text-ink-3">({clean.length})</span>
               </h2>
               <div className="flex items-center rounded-[9px] bg-desk p-0.5 text-[12.5px]" role="radiogroup" aria-label={t("qLang")}>
-                {(["en", "hinglish"] as const).map((q) => (
+                {(["en", "hinglish", "hindi"] as const).map((q) => (
                   <button
                     key={q}
                     role="radio"
@@ -404,7 +407,7 @@ export function BriefScreen({
                     onClick={() => setQLang(q)}
                     className={`rounded-[7px] px-2.5 py-1 font-medium transition-colors ${qlang === q ? "bg-paper text-ink shadow-sm" : "text-ink-3 hover:text-ink"}`}
                   >
-                    {q === "en" ? t("english") : t("hinglish")}
+                    {q === "en" ? t("english") : q === "hinglish" ? t("hinglish") : "हिंदी"}
                   </button>
                 ))}
               </div>

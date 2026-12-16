@@ -3,6 +3,56 @@ import type { Question, SlotState } from "./types";
 
 const MAX_QUESTIONS = 7;
 
+/** The same question in Hindi (Devanagari), for clients who write in Hindi. Keyed by the Hinglish version. */
+const HINDI: Record<string, string> = {
+  "Is website se aapke business ko kya fayda chahiye, aur ye mainly kiske liye hai?": "इस वेबसाइट से आपके बिज़नेस को क्या फ़ायदा चाहिए, और यह मुख्य रूप से किनके लिए है?",
+  "Kitne pages chahiye, aur kaun se (jaise Home, Menu, Gallery, Contact)?": "कितने पेज चाहिए, और कौन से (जैसे होम, मेनू, गैलरी, संपर्क)?",
+  "Website pe online payment chahiye ya nahi?": "वेबसाइट पर ऑनलाइन पेमेंट चाहिए या नहीं?",
+  "Booking ke time customer online pay karega, ya venue pe aake?": "बुकिंग के समय ग्राहक ऑनलाइन पेमेंट करेंगे, या वहाँ आकर?",
+  "Online order mein customer pay kaise karega (UPI, card ya cash), aur order kaise milega (delivery ya pickup)?":
+    "ऑनलाइन ऑर्डर में ग्राहक पेमेंट कैसे करेंगे (UPI, कार्ड या कैश), और ऑर्डर कैसे मिलेगा (डिलीवरी या पिकअप)?",
+  "Website pe visitors kya kar paayein (jaise order, booking, aapse contact)?": "वेबसाइट पर लोग क्या कर पाएँ (जैसे ऑर्डर, बुकिंग, आपसे संपर्क)?",
+  "Aapne do alag budget bataye. Hum kaunse budget ke hisaab se plan karein?": "आपने दो अलग बजट बताए। हम किस बजट के हिसाब से प्लान करें?",
+  "Kya aap ek budget range bata sakte hain, taaki hum sahi scope suggest kar sakein?": "क्या आप एक बजट रेंज बता सकते हैं, ताकि हम सही काम सुझा सकें?",
+  "Aapne do alag dates batayi. Asli deadline kaunsi hai?": "आपने दो अलग तारीखें बताईं। असली डेडलाइन कौन सी है?",
+  "Website kis date tak live honi chahiye?": "वेबसाइट किस तारीख तक लाइव होनी चाहिए?",
+  "Website ka text aur photos kaun dega?": "वेबसाइट का टेक्स्ट और फ़ोटो कौन देगा?",
+  "Kya aapke paas brand colours, logo ya pasand ki websites hain jinko follow karein?": "क्या आपके पास ब्रांड के रंग, लोगो या पसंद की वेबसाइट्स हैं जिन्हें हम फ़ॉलो करें?",
+  "Website ko final approve karne ke liye kya-kya kaam karna chahiye?": "वेबसाइट को फ़ाइनल मंज़ूरी देने के लिए क्या-क्या काम करना चाहिए?",
+  "Kya aapke paas domain aur hosting pehle se hai, ya hum arrange karein?": "क्या आपके पास डोमेन और होस्टिंग पहले से है, या हम इंतज़ाम करें?",
+  "Kya site phone aur computer dono pe achhe se chalni chahiye?": "क्या साइट फ़ोन और कंप्यूटर दोनों पर अच्छे से चलनी चाहिए?",
+  "Website kin languages mein honi chahiye?": "वेबसाइट किन भाषाओं में होनी चाहिए?",
+  "Price mein changes ke kitne rounds include hone chahiye?": "कीमत में बदलाव के कितने राउंड शामिल होने चाहिए?",
+  "App Android ke liye chahiye, iPhone (iOS) ke liye, ya dono?": "ऐप Android के लिए चाहिए, iPhone (iOS) के लिए, या दोनों?",
+  "Kya users ko sign up ya login karna hoga? Agar haan, to kaise (phone OTP, e-mail ya Google)?": "क्या यूज़र को साइन अप या लॉगिन करना होगा? अगर हाँ, तो कैसे (फ़ोन OTP, ई-मेल या Google)?",
+  "App ko Play Store / App Store pe kaun publish karega, aur kiske developer account se?": "ऐप को Play Store / App Store पर कौन पब्लिश करेगा, और किसके डेवलपर अकाउंट से?",
+  "App ka data kahan rakha jaye, aur kya use manage karne ke liye admin panel chahiye?": "ऐप का डेटा कहाँ रखा जाए, और क्या उसे संभालने के लिए एडमिन पैनल चाहिए?",
+  "Aap kya bechenge, aur launch pe lagbhag kitne products honge?": "आप क्या बेचेंगे, और लॉन्च पर लगभग कितने प्रोडक्ट होंगे?",
+  "Customer kaise pay karenge: UPI, card, cash on delivery, ya sab?": "ग्राहक पेमेंट कैसे करेंगे: UPI, कार्ड, कैश ऑन डिलीवरी, या सब?",
+  "Order customer tak kaise pahunchega: delivery, courier ya pickup, aur kin areas mein?": "ऑर्डर ग्राहक तक कैसे पहुँचेगा: डिलीवरी, कूरियर या पिकअप, और किन इलाकों में?",
+  "Aapki return, refund aur exchange policy kya hai?": "आपकी रिटर्न, रिफ़ंड और एक्सचेंज पॉलिसी क्या है?",
+  "Is page pe visitor ko ek kaunsa kaam karna chahiye (sign up, call book, download, ya WhatsApp)?": "इस पेज पर विज़िटर को कौन सा एक काम करना चाहिए (साइन अप, कॉल बुक, डाउनलोड, या WhatsApp)?",
+};
+
+const MONTH_HI: Record<string, string> = {
+  January: "जनवरी", February: "फ़रवरी", March: "मार्च", April: "अप्रैल", May: "मई", June: "जून",
+  July: "जुलाई", August: "अगस्त", September: "सितंबर", October: "अक्टूबर", November: "नवंबर", December: "दिसंबर",
+};
+
+/** Hindi for a Hinglish question, including the ones built from the client's words. Falls back to the Hinglish. */
+function hindiOf(h: string): string {
+  if (HINDI[h]) return HINDI[h];
+  let m = /^Aapne do alag page count bataye: (.+)\. Site mein kitne pages chahiye, aur kaun se\?$/.exec(h);
+  if (m) return `आपने दो अलग पेज संख्या बताईं: ${m[1].replace(" and ", " और ")}। साइट में कितने पेज चाहिए, और कौन से?`;
+  m = /^Aapne (.+) bataya\. Site mein kaun se pages chahiye, aur total kitne\?$/.exec(h);
+  if (m) return `आपने ${m[1].replace(/ aur /g, " और ")} बताया। साइट में कौन से पेज चाहिए, और कुल कितने?`;
+  m = /^Aapne (.+) look bola\. Kya aap 2-3 websites share kar sakte hain jo aapko pasand hain\?$/.exec(h);
+  if (m) return `आपने ${m[1]} लुक कहा। क्या आप 2-3 वेबसाइट्स भेज सकते हैं जो आपको पसंद हैं?`;
+  m = /^Kya launch (.+) ko hai\?$/.exec(h);
+  if (m) return `क्या लॉन्च ${m[1].replace(/[A-Z][a-z]+/, (mo) => MONTH_HI[mo] ?? mo)} को है?`;
+  return h;
+}
+
 /** One plain question that would settle this slot, written for the client, in English and Hinglish. */
 export function slotQuestion(s: SlotState, noun = "website"): Question {
   // Questions are written for a website; for an app or a store the noun changes ("What should this app achieve...").
@@ -13,7 +63,17 @@ export function slotQuestion(s: SlotState, noun = "website"): Question {
           const w = noun + plural;
           return m[0] === "W" ? w.charAt(0).toUpperCase() + w.slice(1) : w;
         });
-  const q = (text: string, hinglish: string, why: string): Question => ({ id: `q-${s.id}`, slot: s.id, priority: s.priority, text: n(text), hinglish: n(hinglish), why: n(why) });
+  const NOUN_HI: Record<string, string> = { app: "ऐप", "online store": "ऑनलाइन स्टोर", "landing page": "लैंडिंग पेज" };
+  const nh = (t: string) => (noun === "website" ? t : t.replace(/वेबसाइट्स|वेबसाइट|साइट/g, (m) => (m === "वेबसाइट्स" ? `${NOUN_HI[noun] ?? noun}` : (NOUN_HI[noun] ?? noun))));
+  const q = (text: string, hinglish: string, why: string): Question => ({
+    id: `q-${s.id}`,
+    slot: s.id,
+    priority: s.priority,
+    text: n(text),
+    hinglish: n(hinglish),
+    hindi: nh(hindiOf(hinglish)),
+    why: n(why),
+  });
   const vagueTerms = s.vague.map((v) => `“${v.term}”`);
   const conflict = s.reasons.find((r) => /^Different|both asked/.test(r));
 
@@ -178,6 +238,13 @@ export function slotQuestion(s: SlotState, noun = "website"): Question {
         "A landing page is built around one action.",
       );
   }
+}
+
+/** The question in the chosen language: English, Hinglish or Hindi (Devanagari). */
+export function questionIn(q: Question, lang: string): string {
+  if (lang === "hinglish") return q.hinglish;
+  if (lang === "hindi") return q.hindi ?? q.hinglish;
+  return q.text;
 }
 
 /** Conflicts first, then P1, P2, P3. At most seven questions. */

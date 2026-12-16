@@ -77,8 +77,9 @@ async function runCase(c: EvalCase, apiKey: string | undefined, model: string | 
   // BriefReady and the plain prompt run at the same time to keep the whole evaluation short.
   const plainP = withPlain && apiKey ? plainPrompt(apiKey, model, c.text).catch((e: unknown) => e as Error) : null;
   const a = await analyze(c.text, { apiKey, model });
-  const r = computeReview(a.items, a.vague);
-  const brief = composeBrief(a.items, a.vague, r);
+  // The same review the app shows, including the project type it detected.
+  const r = computeReview(a.items, a.vague, { na: {} }, a.projects);
+  const brief = composeBrief(a.items, a.vague, r, "", a.projects, a.outOfScope);
   const status = Object.fromEntries(P1_SLOTS.map((s) => [s, r.slots.find((x) => x.id === s)!.status])) as Record<P1, string>;
   const open = P1_SLOTS.filter((s) => c.gold[s] !== "confirmed");
   const qSlots = new Set(r.questions.map((q) => q.slot));
@@ -118,9 +119,10 @@ async function runCase(c: EvalCase, apiKey: string | undefined, model: string | 
   return res;
 }
 
-export async function runEval(opts: { apiKey?: string; model?: string; withPlain?: boolean; concurrency?: number }) {
+export async function runEval(opts: { apiKey?: string; model?: string; withPlain?: boolean; concurrency?: number; cases?: EvalCase[] }) {
+  const CASES_ = opts.cases ?? CASES;
   const results: CaseResult[] = [];
-  const queue = [...CASES];
+  const queue = [...CASES_];
   const workers = Array.from({ length: opts.concurrency ?? 4 }, async () => {
     while (queue.length) {
       const c = queue.shift()!;
@@ -128,7 +130,7 @@ export async function runEval(opts: { apiKey?: string; model?: string; withPlain
     }
   });
   await Promise.all(workers);
-  results.sort((a, b) => CASES.findIndex((c) => c.id === a.id) - CASES.findIndex((c) => c.id === b.id));
+  results.sort((a, b) => CASES_.findIndex((c) => c.id === a.id) - CASES_.findIndex((c) => c.id === b.id));
 
   const sum = (f: (r: CaseResult) => number) => results.reduce((n, r) => n + f(r), 0);
   const plainRan = results.filter((r) => r.plain && !r.plain.error);

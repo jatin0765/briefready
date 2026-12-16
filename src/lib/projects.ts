@@ -266,11 +266,11 @@ export function retargetVague(vague: VagueHit[], types: ProjectType[] | undefine
 
 /** Work outside the product. Each entry: what it is, and the pattern that finds it. */
 const OUT_OF_SCOPE: [string, RegExp][] = [
-  ["Logo design", WG("(?:design|create|make|need|want|banao|bana do|bana dena|banwana)\\s+(?:us\\s+)?(?:a |an |our |the |ek |new |a new )?logo|logo (?:design|banana|bana do|bhi bana|bhi banana)|new logo|logo banwana")],
+  ["Logo design", WG("लोगो (?:भी )?(?:बना|बनाना|बनवाना|डिज़ाइन|डिजाइन)|नया लोगो|(?:design|create|make|need|want|banao|bana do|bana dena|banwana)\\s+(?:us\\s+)?(?:a |an |our |the |ek |new |a new )?logo|logo (?:design|banana|bana do|bhi bana|bhi banana)|new logo|logo banwana")],
   [
     "Social media management",
     WG(
-      "(?:manage|handle|run|grow|post on|posting on|chala do|chalana)\\s+(?:our |my |the )?(?:instagram|facebook|social media|insta|youtube)(?: (?:page|account|handle))?|social media (?:posts?|management|marketing|handling|content)|instagram (?:posts?|reels?|marketing)|reels",
+      "(?:इंस्टाग्राम|फेसबुक|सोशल मीडिया) (?:पेज )?(?:भी )?(?:संभाल|चला|मैनेज)|(?:manage|handle|run|grow|post on|posting on|chala do|chalana)\\s+(?:our |my |the )?(?:instagram|facebook|social media|insta|youtube)(?: (?:page|account|handle))?|social media (?:posts?|management|marketing|handling|content)|instagram (?:posts?|reels?|marketing)|reels",
     ),
   ],
   ["Paid ads and marketing", WG("google ads|facebook ads|meta ads|instagram ads|run ads|paid ads|ad campaigns?|digital marketing")],

@@ -2,6 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import type { DecisionState, Decisions, HistoryEntry, Reconciliation, ReplyAnswer } from "@/lib/reconcile";
+import { questionIn } from "@/lib/questions";
 import type { SlotStatus } from "@/lib/types";
 import { usePrefs } from "./prefs";
 import { Chip, StatusIcon } from "./ui";
@@ -38,7 +39,7 @@ function AnswerRow({
   onDecide: (id: string, s: DecisionState | null) => void;
   onShow: (a: ReplyAnswer) => void;
 }) {
-  const { t, slotLabel, qlang } = usePrefs();
+  const { t, tx, slotLabel, qlang } = usePrefs();
   const conflict = a.kind === "conflict";
   return (
     <motion.li layout="position" className={`px-5 py-4 ${state ? "bg-desk/30" : ""}`}>
@@ -53,7 +54,7 @@ function AnswerRow({
       {a.question ? (
         <p className="mt-2 text-[13.5px] text-ink-2">
           <span className="font-medium text-ink-3">{t("rcQuestion")}: </span>
-          {qlang === "hinglish" ? a.question.hinglish : a.question.text}
+          {questionIn(a.question, qlang)}
         </p>
       ) : (
         !conflict && <p className="mt-2 text-[13.5px] text-ink-3">{t("rcAlreadyConfirmed")}</p>
@@ -61,7 +62,7 @@ function AnswerRow({
 
       {conflict && a.conflict ? (
         <div className="mt-2.5 rounded-[10px] border border-rose/20 bg-rose-2/60 px-3.5 py-3">
-          <p className="text-[13px] font-medium text-rose">{a.conflict.what}</p>
+          <p className="text-[13px] font-medium text-rose">{tx(a.conflict.what)}</p>
           <div className="mt-2 grid gap-2.5 sm:grid-cols-2">
             <div>
               <div className="mb-1 text-[12px] font-medium text-ink-3">{t("rcEarlier")}</div>
@@ -127,7 +128,7 @@ export function ReplyPanel({
   onAcceptAll: () => void;
   onShow: (a: ReplyAnswer) => void;
 }) {
-  const { t, qlang, lang } = usePrefs();
+  const { t, tx, qlang, lang } = usePrefs();
   const conflicts = rec.answers.filter((a) => a.kind === "conflict").length;
   const waiting = rec.answers.filter((a) => !decisions[a.id]).length;
   const acceptable = rec.answers.filter((a) => a.kind !== "conflict" && !decisions[a.id]).length;
@@ -195,7 +196,7 @@ export function ReplyPanel({
               <h3 className="text-[13px] font-semibold text-ink">{t("rcStillOpen")}</h3>
               <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[13.5px] text-ink-2">
                 {rec.stillOpen.map((q) => (
-                  <li key={q.id}>{qlang === "hinglish" ? q.hinglish : q.text}</li>
+                  <li key={q.id}>{questionIn(q, qlang)}</li>
                 ))}
               </ul>
             </div>
@@ -214,7 +215,7 @@ export function ReplyPanel({
             {[...history].reverse().map((h, i) => (
               <li key={`${h.at}-${i}`} className="flex gap-3">
                 <span className="w-16 shrink-0 whitespace-nowrap text-ink-3 tabular-nums">{time(h.at)}</span>
-                <span>{h.note}</span>
+                <span>{tx(h.note)}</span>
               </li>
             ))}
           </ol>
