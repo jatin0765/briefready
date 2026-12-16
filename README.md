@@ -6,11 +6,21 @@
 
 Project PDF (Round 2): [opens in the browser](https://briefready-nine-wheat.vercel.app/CacheMeOut_BriefReady_Round2.pdf) · [copy in this repo](docs/CacheMeOut_BriefReady_Round2.pdf)
 
-BriefReady turns a vague client request for a website into a draft brief you can quote from. Paste an email, a WhatsApp chat or call notes, in English or Hinglish. BriefReady separates what the client **confirmed** from what is **unclear** or **missing**, checks every requirement against the client's exact words, and writes the questions to send back.
+BriefReady turns a vague client request for a website, a mobile app or an online store into a draft brief you can quote from. Paste an email, a WhatsApp chat or call notes, in English, Hinglish or Hindi (Devanagari). BriefReady separates what the client **confirmed** from what is **unclear** or **missing**, checks every requirement against the client's exact words, writes the questions to send back, and when the client replies, shows which question each answer settles and what it contradicts.
 
 **Live app:** **https://briefready-nine-wheat.vercel.app**. No sign-in. Click a sample request to try it in two clicks.
 
-Built for **CodeEncoders India 2026, Round 2** by **Team Cache Me Out** (Jatin Prakash).
+Built for **CodeEncoders India 2026** (Round 2, finished in Round 3) by **Team Cache Me Out** (Jatin Prakash).
+
+## New in Round 3 (try each in 30 seconds)
+
+| The three improvements named at the end of Round 2 | How to try it on the live app |
+| --- | --- |
+| **1. Client-reply reconciliation.** Each answer in the client's reply is matched to the question it settles, with the client's exact words and the status before and after. A reply that contradicts the request (a different budget, date or page count, or a feature first asked for and then ruled out) is flagged with both quotes. Nothing changes until you accept it; accept, don't use and undo are kept in a history. | Click **Bakery website** → **See brief and questions** → **Use the sample reply** → **Update review with reply**. The panel *What the client's reply settles* maps the 5 answers to their 5 questions. |
+| **2. Full Hinglish and Devanagari.** Hindi in Devanagari, Hinglish and mixed scripts are reviewed, with quotes in the client's own script; Hindi dates, amounts (50 हज़ार, 1 लाख), durations and vague words are understood; client questions can be sent in English, Hinglish or Hindi; the Hindi interface now covers the "Why?" checks and progress too. | Click **Hindi request**. Switch the interface to हिंदी with the language button, and the questions to **हिंदी** on the brief screen. |
+| **3. More project types.** Mobile apps, online stores and landing pages are recognised from the client's words and get their own decisions (platforms, log-in, store listing; products, payments, shipping, returns; the main action). A logo, social media management or ads are listed as out of scope instead of being priced by accident. | Click **Mobile app** or **Online store** (the store one also asks for a logo). |
+
+Also new: pasted HTML is cleaned to plain text, the browser back button moves between screens, an e-mail "Subject:" line no longer leaks into quotes, vague words stay out of the goal line of the brief, and a second evaluation set in Hinglish and Hindi. The full log with commits is in [docs/ROUND3.md](docs/ROUND3.md).
 
 ![BriefReady home page](docs/screenshots/home.jpg)
 
@@ -18,26 +28,27 @@ Built for **CodeEncoders India 2026, Round 2** by **Team Cache Me Out** (Jatin P
 
 ## Contents
 
-1. [The problem](#the-problem)
-2. [What it does](#what-it-does)
-3. [The central workflow](#the-central-workflow)
-4. [Architecture](#architecture)
-5. [How a requirement is decided](#how-a-requirement-is-decided)
-6. [The 12 decisions](#the-12-decisions)
-7. [Main technical decisions](#main-technical-decisions)
-8. [APIs, models, libraries and services](#apis-models-libraries-and-services)
-9. [Evaluation](#evaluation)
-10. [Testing and quality](#testing-and-quality)
-11. [User testing](#user-testing)
-12. [Screenshots](#screenshots)
-13. [Project structure](#project-structure)
-14. [Run it locally](#run-it-locally)
-15. [HTTP endpoints](#http-endpoints)
-16. [Privacy and security](#privacy-and-security)
-17. [Limitations](#limitations)
-18. [Next: Round 3](#next-round-3)
-19. [Team and contribution](#team-and-contribution)
-20. [AI use disclosure](#ai-use-disclosure)
+1. [New in Round 3](#new-in-round-3-try-each-in-30-seconds)
+2. [The problem](#the-problem)
+3. [What it does](#what-it-does)
+4. [The central workflow](#the-central-workflow)
+5. [Architecture](#architecture)
+6. [How a requirement is decided](#how-a-requirement-is-decided)
+7. [The decisions](#the-decisions)
+8. [Main technical decisions](#main-technical-decisions)
+9. [APIs, models, libraries and services](#apis-models-libraries-and-services)
+10. [Evaluation](#evaluation)
+11. [Testing and quality](#testing-and-quality)
+12. [User testing](#user-testing)
+13. [Screenshots](#screenshots)
+14. [Project structure](#project-structure)
+15. [Run it locally](#run-it-locally)
+16. [HTTP endpoints](#http-endpoints)
+17. [Privacy and security](#privacy-and-security)
+18. [Limitations](#limitations)
+19. [Roadmap](#roadmap)
+20. [Team and contribution](#team-and-contribution)
+21. [AI use disclosure](#ai-use-disclosure)
 
 ---
 
@@ -51,20 +62,21 @@ BriefReady is built so it cannot do that. The AI only proposes. Code checks ever
 
 | Step | What you see |
 | --- | --- |
-| **Paste** | A request in English or Hinglish, or one of five sample requests (one tries to instruct the AI). Chats are split by speaker, and only the client's lines count as evidence. Over-long requests are flagged before review, with a one-click trim. |
+| **Paste** | A request in English, Hinglish or Hindi, or one of eight sample requests (a website, a mobile app, an online store, a Hindi request, a chat, and one that tries to instruct the AI). Pasted HTML is turned into plain text. Chats are split by speaker, and only the client's lines count as evidence. Over-long requests are flagged before review, with a one-click trim. |
 | **Live review** | The server streams each real step as it happens: reading, rule check, which AI model answered (and any fallback), how many quotes were found or removed, and the final count set by code. |
-| **Review** | The original request with every requirement highlighted in place (green confirmed, yellow unclear, wavy line for vague words, dashed red for lines that try to instruct the AI). Twelve decision tiles, a coverage percentage and a quote-readiness badge. Click any requirement and a line connects it to the exact words it came from. **Why?** on any requirement lists every check the code ran and its result. |
+| **Review** | The original request with every requirement highlighted in place (green confirmed, yellow unclear, wavy line for vague words, dashed red for lines that try to instruct the AI). Decision tiles (12 for a website, more for an app or a store), a coverage percentage and a quote-readiness badge. Click any requirement and a line connects it to the exact words it came from. **Why?** on any requirement lists every check the code ran and its result. |
 | **Edit** | Edit any requirement (the support check runs again, so an edit cannot add facts the client never said), confirm it after checking with the client, mark a decision "Not needed" with a reason, remove a requirement (with undo), or **add one the review missed** by selecting the client's words in the request: it goes through the same quote and support checks as the AI. |
-| **Brief and questions** | A draft brief with separate sections for confirmed requirements (each with the client's own quote), explicit exclusions, optional items, **unclear wording**, **decisions still missing**, a deliverables checklist and the **original request quoted** as written. Next to it, up to seven ranked questions for the client in English or Hinglish. Everything is editable. Copy it, print it as a PDF, download it as Markdown or text, or send the questions on WhatsApp. |
-| **Client reply** | Paste the client's answers. The review runs again on the request plus the reply, the tiles flip as decisions are confirmed, and the badge can move from *Blocked* to *Ready for human review*. |
+| **Brief and questions** | A draft brief with separate sections for confirmed requirements (each with the client's own quote), explicit exclusions, optional items, **unclear wording**, **decisions still missing**, a deliverables checklist and the **original request quoted** as written. Next to it, up to seven ranked questions for the client in English, Hinglish or Hindi. Work outside the product (a logo, social media) is listed as out of scope. Everything is editable. Copy it, print it as a PDF, download it as Markdown or text, or send the questions on WhatsApp. |
+| **Client reply** | Paste the client's answers. The reply is reviewed with the same checks, and a panel shows which question each answer settles, the status before and after, and any contradiction with the request (both quotes side by side). Accept, don't use or undo each answer; the tiles flip only when you accept, and a history keeps every decision. |
 
-Also: light and dark themes, an English or Hindi interface, text size control, a three-step guide for first-time users, keyboard shortcuts (J and K to move, E to edit), and a link preview card for sharing.
+Also: light and dark themes, an English or Hindi interface (including the "Why?" checks), back and forward buttons between screens, text size control, a three-step guide for first-time users, keyboard shortcuts (J and K to move, E to edit), and a link preview card for sharing.
 
 ## The central workflow
 
 ```mermaid
 flowchart LR
     A["Client message<br/>email, chat or notes"] --> B["Speaker split<br/>client lines only"]
+    B --> T["Project type from the client's words<br/>website, app, store, landing page"]
     B --> C["AI proposes requirements<br/>with exact quotes"]
     B --> D["Rule check<br/>amounts, dates, pages,<br/>devices, languages"]
     C --> E{"Quote found in the<br/>client's own words?"}
@@ -74,13 +86,15 @@ flowchart LR
     F -- yes --> G["Item kept"]
     D --> G
     G --> H["Status rules per slot<br/>vague words, conflicts,<br/>missing year, payment"]
-    H --> I["12 slots:<br/>Confirmed, Unclear, Missing"]
+    T --> H
+    H --> I["Decisions for the type:<br/>Confirmed, Unclear, Missing"]
     I --> J["Coverage and<br/>quote readiness"]
     I --> K["Brief from Confirmed items only"]
     I --> L["Ranked questions, max 7"]
     K --> M["Edit, copy, print, WhatsApp"]
     L --> M
-    M -.->|client replies| A
+    M -.->|client replies| RR["Reply reconciliation<br/>answer → question, before → after,<br/>contradictions, accept or undo"]
+    RR -.-> I
 ```
 
 ## Architecture
@@ -89,7 +103,7 @@ flowchart LR
 flowchart TB
     subgraph Browser["Browser (Next.js client, React 19)"]
         UI["Paste, Review and Brief screens<br/>Motion animations"]
-        ST["Status rules, brief composer, questions<br/>(same pure code as the server)"]
+        ST["Status rules, brief composer, questions,<br/>reply reconciliation<br/>(same pure code as the server)"]
         LS[("localStorage<br/>last review, preferences")]
         UI <--> ST
         UI <--> LS
@@ -97,7 +111,7 @@ flowchart TB
 
     subgraph Vercel["Vercel (Next.js route handlers, Node.js runtime)"]
         API["POST /api/analyze<br/>rate limit, 6,000 character cap,<br/>6-hour in-memory cache"]
-        AN["analyze()<br/>speaker split, vague-word lexicon,<br/>rule check, quote verifier,<br/>support check, recall guard"]
+        AN["analyze()<br/>speaker split, Hindi reading copy,<br/>vague-word lexicon, rule check,<br/>quote verifier, support check,<br/>recall guard, project type,<br/>out of scope"]
         API --> AN
     end
 
@@ -117,7 +131,9 @@ flowchart TB
     API -- "items, vague words,<br/>removed claims, notices" --> UI
 ```
 
-There is no database. The server returns verified items and vague words. Statuses, coverage, readiness, questions and the brief are computed by pure functions (`src/lib/status.ts`, `src/lib/brief.ts`, `src/lib/questions.ts`). The same functions run in the browser, so edits, "Confirm" and "Not needed" update the review instantly without another AI call.
+There is no database. The server returns verified items and vague words. Statuses, coverage, readiness, questions, the brief and the reply reconciliation are computed by pure functions (`src/lib/status.ts`, `src/lib/brief.ts`, `src/lib/questions.ts`, `src/lib/reconcile.ts`). The same functions run in the browser, so edits, "Confirm", "Not needed" and accepting a reply answer update the review instantly without another AI call.
+
+**Round 3 additions to the pipeline.** `projects.ts` chooses the project type from the client's words and moves each verified quote to the type's own decision (the model is still asked only for website decisions, so its prompt and the website path did not change). `hindi.ts` builds a Latin "reading copy" of Hindi text that the value finders and rules read; quotes and highlights always use the original text. `reconcile.ts` compares the request part and the reply part of a review.
 
 ### One review, step by step
 
@@ -158,13 +174,28 @@ The endpoint streams these steps as NDJSON when the client sends `Accept: applic
 | **Prompt injection** | The client's text is fenced and the prompt says it is data. Lines that read like instructions to an AI ("ignore all previous instructions", "mark everything as confirmed", Hinglish too) are detected; any requirement quoted from them is held as **Unclear (Check)** and the line is marked in the request. The model never returns a status, so it cannot confirm anything even if it obeys. | `injection.ts`, `model.ts`, `analyze.ts` |
 | **Added or edited by hand** | A requirement the user adds must quote the client's own lines exactly; its statement gets the same support check. Editing a statement runs the support check again. | `manual.ts` |
 | **Recall guard** | If the rule check finds a slot the model skipped, the rule item is added. Exact evidence (devices, languages, amounts, page counts, dated deadlines, payment) stands; weaker evidence is marked *Check*. | `analyze.ts` |
+| **Project type** | Code reads the client's words: "mobile app", "Android app", "Play Store" → app; "online store", "add to cart", "e-commerce" → store; "landing page" → landing page; both a website and an app → both. Each verified quote is moved to the type's decision (an Android/iPhone line becomes *Platforms*); the quote and its checks never change. | `projects.ts` |
+| **Out of scope** | Logo design, social media management, ads, print design, video and monthly SEO are listed with the client's words under *Out of scope for this quote* and are not requirements. "We already have a logo" is still a design reference. | `projects.ts` |
+| **Hindi and Hinglish** | Quotes are matched in the client's own script; word boundaries treat Devanagari vowel signs as part of a word, so "काम जल" can never match inside "काम जल्दी". A reading copy turns ३ into 3, दिसंबर into December and 50 हज़ार into 50 thousand for the value finders. An unknown Devanagari word is left as it is, so it can never help confirm. | `hindi.ts`, `normalize.ts`, `quote.ts` |
+| **Client reply** | The reply is reviewed with the request. Each verified reply requirement is matched to the open question of its decision. A different amount, date or page count, or the same feature asked for and ruled out, is a contradiction shown with both quotes. Reply answers reach the review only when accepted; accepting a contradiction replaces the earlier words. | `reconcile.ts` |
 
 **Indicators**
 
 - **Coverage** = Confirmed slots ÷ applicable slots (slots marked *Not needed* are excluded).
 - **Quote readiness** is **Blocked** while any must-have slot is not Confirmed or any conflict is open; otherwise **Ready for human review**. It never says "ready to send", because a person should still read the brief.
 
-## The 12 decisions
+## The decisions
+
+A website request gets the 12 decisions below, exactly as in Round 2. Other project types share the general ones and add their own.
+
+| Project type | Its own decisions (Confirmed needs) |
+| --- | --- |
+| Mobile app | **Platforms** (Android, iPhone or both), **Log-in and accounts**, **Store listing** (who publishes, under whose account), **Data and admin**. No *Hosting* or *Devices* tile. |
+| Online store | **Products** (what and how many), **Payment methods**, **Delivery and shipping**, **Returns and policies**. Pages and features become "should decide". |
+| Landing page | **Main action** (the one thing a visitor should do). |
+| Website and app | Both sets, each decision once. |
+
+Website decisions:
 
 | Priority | Slot | Confirmed needs |
 | --- | --- | --- |
@@ -211,14 +242,14 @@ The endpoint streams these steps as NDJSON when the client sends `Accept: applic
 | Motion (for React) | 15.0.2 | Springs, layout animations, 3D scene, tile flips |
 | Zod | 4.6.7 | Validates every model response |
 | chrono-node | 2.10.3 | Date parsing (keeps whether a year was stated) |
-| Vitest | 5.1.2 | 79 tests in 8 files: engine, evaluation, prompt injection, manual add and explanations, model cool-down, second provider, seeded fuzz tests |
-| axe-core | 4.14.1 | Accessibility audit (WCAG 2.1 A and AA) of 10 screens, light and dark |
+| Vitest | 5.1.2 | 154 tests in 13 files: engine, both evaluations, prompt injection, manual add and explanations, model cool-down, second provider, seeded fuzz tests, and in Round 3 reply reconciliation, project types, Hindi and Hinglish, Unicode and odd input |
+| axe-core | 4.14.1 | Accessibility audit (WCAG 2.1 A and AA) of 16 screens, light and dark |
 | GitHub Actions | | CI: type check, lint, tests and a production build on every push |
 | Fontsource: Newsreader, Hanken Grotesk, Noto Sans Devanagari | 5.3 | Self-hosted fonts, including Hindi |
 | Vercel | Hobby | Hosting and deployment from GitHub |
 | GitHub | | Source code |
 
-**Datasets:** none. **Templates:** the brief and question templates are our own (`src/lib/brief.ts`, `src/lib/questions.ts`). The 5 sample requests and the 10 evaluation requests were written by the team and are illustrative, not real client messages.
+**Datasets:** none. **Templates:** the brief and question templates are our own (`src/lib/brief.ts`, `src/lib/questions.ts`). The 8 sample requests and the 20 evaluation requests were written by the team and are illustrative, not real client messages.
 
 ## Evaluation
 
@@ -234,17 +265,24 @@ Ten requests (bakery, one-liner, Hinglish, chat, clinic, photographer, coaching,
 
 **Every case, live:** [/evaluation](https://briefready-nine-wheat.vercel.app/evaluation) shows this comparison and the rule-check evaluation recomputed on every deploy, case by case.
 
+**Round 3: Hinglish and Hindi set.** Ten more requests (Hinglish, Devanagari, mixed scripts, a chat and an instruction-to-the-AI line), labelled before the first run with the same rules, rule check only. First run: 46 of 50 with zero false Confirmed. After adding two Hindi phrases to the vague-word list: **48 of 50, zero false Confirmed**. The two misses are false Unclear on one Hinglish line that asks for two things, rules out a third and says "maybe later" in one clause (the safe direction). On the evaluation page and in `src/lib/eval/hinglish-cases.ts`. With project types added, the English set still scores 50 of 50; one of its ten (the saree shop with "add to cart and checkout") is now recognised as an online store, which it is.
+
 **Read the caveats before quoting these numbers:** the set is small and labelled by us; three rule-check mistakes were fixed on these same cases (so 50 of 50 is a regression check, not a held-out score); free-tier limits meant 3 of 10 reviews ran on the rule check and the plain prompt failed on 2 cases. Full details: [docs/EVALUATION.md](docs/EVALUATION.md). The runner is `src/lib/eval/` and `GET /api/eval?run=1&token=...` (locked: needs `EVAL_TOKEN` on the server, because each run makes about 20 model calls).
 
 ## Testing and quality
 
 | What | How | Result |
 | --- | --- | --- |
-| Unit and integration tests | `npm test` (Vitest), run by CI on every push | 79 passing |
+| Unit and integration tests | `npm test` (Vitest), run by CI on every push | 154 passing in 13 files |
 | Seeded fuzz tests | Random requests mixing English, Hindi, Hinglish, emoji, ₹ amounts, curly quotes and zero-width characters: quotes must be found with exact offsets, invented words never match, added numbers always fail, the whole pipeline never throws | Found and fixed 4 real bugs: emoji shifted highlight offsets; "January 1.5L" read as 1 January; "January 2027" written as 1 January 2027; "20 January 20" read as the year 2020 |
 | Prompt injection | 8 English and Hinglish attack lines must be caught; samples and the 10 evaluation cases must raise no false alarm; a model that obeys the attack still cannot confirm anything | Passing |
-| Accessibility | `npm run a11y` (axe-core, WCAG 2.1 A and AA) on home, review, add dialog, brief and evaluation, light and dark | 0 violations after fixing contrast and two accessible names |
-| Evaluation regression | The 10 labelled cases with the rule check | 50 of 50 must-have decisions match; 0 false Confirmed |
+| Accessibility | `npm run a11y` (axe-core, WCAG 2.1 A and AA) on home, review, add dialog, brief, reply panel, online-store review, Hindi review and evaluation, light and dark | 0 violations (Round 3 fixed one dark-mode contrast issue in the reply panel) |
+| Evaluation regression | The 10 English and 10 Hinglish/Hindi labelled cases with the rule check | 50 of 50 and 48 of 50; 0 false Confirmed in both |
+| Reply reconciliation | The bakery reply mapped answer by answer; contradictions in budget, page count, date and payment; accept, don't use, undo; a reply that answers nothing; a reply that is only "Thanks!" | 15 tests |
+| Project types | Detection (including "WhatsApp", "approve" and "web app" not taken as apps), app/store/landing decisions, mixed requests, "cash on delivery" is payment not shipping, out-of-scope requests, website path unchanged | 17 tests |
+| Hindi and Hinglish | Devanagari digits, Hindi dates, amounts, durations and page counts; Hindi vague words and negation on whole words only; support check across scripts; Hindi AI-instruction lines; Hindi questions for every decision | 18 tests, plus 12 Unicode tests |
+| Odd input and API | Empty, spaces only, 2 characters, one word, numbers only, emoji only, pasted HTML, a 7,000-character line, over 12,000 characters, CRLF and tabs, wrong JSON, a missing field, an unknown chat speaker | Clear 400 or 413 messages for bad input, a review for everything else, never a 500. Details: [docs/TESTING.md](docs/TESTING.md) |
+| Interface journeys | Playwright on the built app: empty and whitespace input disable Review, double-clicking a sample, reload on the review, reload during a review, back and forward, pasted HTML, offline, 360 and 390 px widths, keyboard only (Ctrl+Enter) | All pass; back button and pasted HTML were fixed in Round 3 |
 
 ## User testing
 
@@ -303,23 +341,30 @@ src/
     SlotStrip.tsx, Indicators.tsx         Tiles, coverage, readiness
     Connector.tsx, Tour.tsx, Loading.tsx  Connector line, guide, live scan
     BriefScreen.tsx                       Brief, questions, WhatsApp, print, download, reply
+    ReplyPanel.tsx                        What the client's reply settles (Round 3)
     AddDialog.tsx, CheckList.tsx          Add a missed requirement; the checks behind a status
     Shortcuts.tsx                         Keyboard shortcuts (press ?)
     Header.tsx, prefs.tsx, InfoBadge.tsx  Navigation, theme, language, text size
   lib/
     analyze.ts      Orchestrates one review
+    reconcile.ts    Client-reply reconciliation (Round 3)
+    projects.ts     Project types, their decisions, out of scope (Round 3)
+    hindi.ts        Hindi reading copy and Devanagari words (Round 3)
+    hi-text.ts      Hindi for the engine's messages (Round 3)
+    paste.ts        Pasted HTML to plain text (Round 3)
+    sentence.ts     The sentence around a quote
     model.ts        Gemini call, second provider (OpenAI-compatible), JSON schema, Zod, fallback chain, cool-downs, masking
     quote.ts, normalize.ts, verify.ts     Quote matching and support check
     rules.ts, values.ts, lexicon.ts       Rule check, value parsing, vague words
     speakers.ts     Chat speaker split
     status.ts       Item and slot status, coverage, readiness
-    questions.ts    English and Hinglish questions
+    questions.ts    English, Hinglish and Hindi questions
     brief.ts        Brief composer, plain-text and Markdown export
     injection.ts    Prompt-injection guard
     manual.ts       Requirements added or edited by hand
     explain.ts      The checks behind each status ("Why?")
     slots.ts, strings.ts, samples.ts      Slot definitions, UI strings (en, hi), samples
-    eval/           Evaluation cases and runner
+    eval/           Evaluation cases (English, and Hinglish/Hindi) and runner
     __tests__/      Engine, injection, manual and explain, and fuzz tests
 scripts/
   a11y.py           Accessibility audit (axe-core, Playwright)
@@ -327,12 +372,14 @@ scripts/
   ci.yml            Type check, lint, tests and build on every push
 docs/
   EVALUATION.md     Evaluation results and caveats
+  ROUND3.md         Round 3 work log, commit by commit
+  TESTING.md        Round 3 test matrix and results
   screenshots/
 ```
 
 ## Run it locally
 
-Requires Node.js 20 or newer.
+Requires Node.js 20 or newer. No key is needed: without one, every review runs on the rule check and the screen says **Rule check only**, so you can try everything, including the three Round 3 improvements, straight after cloning.
 
 ```bash
 git clone https://github.com/jatin0765/briefready
@@ -340,7 +387,7 @@ cd briefready
 npm install
 cp .env.example .env.local   # add GEMINI_API_KEY (optional)
 npm run dev                  # http://localhost:3000
-npm test                     # 79 tests
+npm test                     # 154 tests
 npm run typecheck && npm run lint
 npm run a11y                 # needs the app running on port 3100 and Python Playwright
 ```
@@ -376,19 +423,23 @@ Never commit a key. `.env*` files are git-ignored; on Vercel the key is an envir
 
 ## Limitations
 
-- Websites only. Mobile apps and other project types are planned for Round 3.
-- Hinglish support covers common words and patterns, not full Hindi in Devanagari script.
-- In the Hindi interface, the "Why?" checks and the live progress lines are still in English.
+- Hindi and Hinglish are read through a word list, not a language model of its own: a Hindi word that is not in the list does not help confirm anything (safe, but it can leave a decision Unclear). Requirement statements written by the rule templates stay in English.
+- In the rule check, one clause that asks for two things, rules out a third and says "maybe later" is marked Unclear rather than split (the two misses in the Hinglish set).
+- Project types are chosen from keywords; an unusual way of naming an app or a store falls back to the website checklist, and the user cannot switch the type by hand yet.
+- The reply panel compares the request with the latest reply; a second reply replaces the first rather than stacking.
 - The prompt-injection guard is pattern based: it catches common phrasings, not every possible one. The main protection is that the model cannot set a status.
-- Twelve fixed slots suit small business websites; larger projects need more.
 - On the free tier, busy models can push a review to the rule check, which is less flexible with unusual wording.
 - The evaluation is small and self-labelled.
 
-## Next: Round 3
+## Roadmap
 
-1. **Reply reconciliation:** compare the client's reply with the open questions item by item, show a clear before and after for each decision, and flag answers that contradict the original request.
-2. **Full Hinglish:** a larger Hinglish lexicon and Devanagari support, tested on real-style chats.
-3. **More project types:** checklists for mobile apps, e-commerce stores and landing pages, chosen automatically from the request.
+For freelancers and small agencies in India who quote from WhatsApp messages. In order, with what each needs:
+
+1. **A held-out evaluation with a second labeller (next).** Both evaluation sets were written and labelled by the builder and used during development. A second person labelling 30 new requests, kept out of development, would give an honest accuracy number. Needs: one more person and about two days.
+2. **Claim-level support check.** Today a statement passes if its numbers, its named features and 60% of its words are in the quote. Checking each claim (amount, date, feature, exclusion) separately would catch more meaning errors. Needs: about a week, using the 20 labelled cases as regression tests.
+3. **Several replies and a shareable record.** Stack more than one reply, and export the decision history with the brief, so the freelancer and the client agree on what changed. Needs: a small change to `reconcile.ts` and the brief export.
+4. **Choose or correct the project type by hand,** and add types users ask for (for example a booking system). Needs: the slot sets are already data, so mainly interface work.
+5. **A paid model key and a shared rate limit (Redis)** before real client data is used, so the free-tier privacy and quota limits no longer apply. Needs: a budget of about ₹2 per review.
 
 ## Team and contribution
 

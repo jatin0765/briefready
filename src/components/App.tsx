@@ -33,6 +33,7 @@ import { Chip, IconBack, IconSpark, Toast, type ToastAction } from "./ui";
 const PROJECT_HI: Record<ProjectType, string> = { website: "वेबसाइट", app: "मोबाइल ऐप", store: "ऑनलाइन स्टोर", landing: "लैंडिंग पेज" };
 
 const STORE_KEY = "briefready:v1";
+const DRAFT_KEY = "briefready:draft";
 const TOUR_KEY = "briefready:toured";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -180,8 +181,25 @@ function AppInner() {
         /* ignore */
       }
     }
+    try {
+      const draft = localStorage.getItem(DRAFT_KEY);
+      if (draft) setText((cur) => cur || draft);
+    } catch {
+      /* ignore */
+    }
     setRestored(true);
   }, []);
+
+  // The text being written is kept on its own, so a reload in the middle of a review does not lose it.
+  useEffect(() => {
+    if (!restored) return;
+    try {
+      if (text.trim()) localStorage.setItem(DRAFT_KEY, text);
+      else localStorage.removeItem(DRAFT_KEY);
+    } catch {
+      /* storage blocked */
+    }
+  }, [restored, text]);
 
   useEffect(() => {
     if (!restored || stage === "loading") return;
