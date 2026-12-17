@@ -2,6 +2,7 @@ import { findInjection, INJECTION_CHECK, insideInjection } from "./injection";
 import { findVague } from "./lexicon";
 import { extractWithModel, ModelError, type FallbackConfig, type ModelOutput } from "./model";
 import { detectProject, ruleItems } from "./rules";
+import { localizeStatements, requestLang } from "./statements";
 import { detectTypes, findOutOfScope, PROJECT_ASKS, PROJECT_LABEL, retarget, retargetVague, typeRuleItems, withoutOutOfScope, withTypeRules } from "./projects";
 import { clientRanges, guessClient, inRanges, parseSpeakers } from "./speakers";
 import { computeReview } from "./status";
@@ -248,7 +249,9 @@ export async function analyze(rawText: string, opts: AnalyzeOptions = {}): Promi
   const outOfScope = findOutOfScope(text, inClient);
   const typed = retarget(withoutOutOfScope(deduped, outOfScope), projects);
   const extra = withoutOutOfScope(typeRuleItems(text, ranges, projects, opts.now, mode === "model" ? "Found by the rule check, not by the AI. Please confirm" : undefined), outOfScope);
-  const finalItems = withTypeRules(typed, extra);
+  // Statements of a Hinglish or Hindi request are shown in the client's language where a template applies.
+  const lang = requestLang(clientText);
+  const finalItems = localizeStatements(withTypeRules(typed, extra), lang, opts.now);
   const finalVague = retargetVague(vague.filter((v) => inClient(v.start, v.end)), projects);
 
   const insufficient = !deliverable && finalItems.length === 0;
@@ -270,6 +273,7 @@ export async function analyze(rawText: string, opts: AnalyzeOptions = {}): Promi
     vague: finalVague,
     projects,
     outOfScope,
+    lang,
     rejected,
     speakers,
     clientSpeaker: client,

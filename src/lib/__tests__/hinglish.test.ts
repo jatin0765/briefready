@@ -181,3 +181,61 @@ describe("festival deadlines", () => {
     expect(findVague("दिवाली से पहले चाहिए").map((v) => v.slot)).toEqual(["deadline"]);
   });
 });
+
+describe("statements in the client's language", () => {
+  it("knows which language the client wrote in", async () => {
+    const { requestLang } = await import("../statements");
+    const { SAMPLES } = await import("../samples");
+    const s = (id: string) => SAMPLES.find((x) => x.id === id)!.text;
+    expect(requestLang(s("bakery"))).toBe("en");
+    expect(requestLang(s("hinglish"))).toBe("hinglish");
+    expect(requestLang(s("hindi"))).toBe("hi");
+  });
+
+  it("Hinglish and Hindi requests get statements in that language, built from the quote's values", async () => {
+    const st = async (t: string) => (await analyze(t, { now: NOW })).items.map((i) => i.statement);
+    expect(await st("Humein bakery ke liye website chahiye. Budget 30 hazaar rupaye hai. 15 March 2027 tak live honi chahiye."))
+      .toEqual(expect.arrayContaining(["Budget: lagbhag ₹30,000", "Live: 15 March 2027 tak"]));
+    expect(await st("हमें बेकरी के लिए वेबसाइट चाहिए। बजट 40 हज़ार रुपये है। वेबसाइट 15 जनवरी तक लाइव होनी चाहिए।"))
+      .toEqual(expect.arrayContaining(["बजट: लगभग ₹40,000", "लाइव: 15 जनवरी तक (साल नहीं बताया)"]));
+    expect(await st("Salon ke liye website chahiye. 2 mahine mein ready ho jaye.")).toContain("Chahiye: 2 mahine mein");
+  });
+
+  it("a page list keeps the client's own words, so a page they ruled out is never listed as wanted", async () => {
+    const a = await analyze("Mujhe portfolio website chahiye. Gallery aur contact form chahiye, blog abhi nahi, shayad baad mein.", { now: NOW });
+    const pages = a.items.find((i) => i.slot === "pages")!;
+    expect(pages.statement).not.toMatch(/^Page: .*Blog/);
+    expect(pages.statement.toLowerCase()).toContain("blog abhi nahi");
+  });
+
+  it("English requests keep English statements", async () => {
+    const { CASES } = await import("../eval/cases");
+    for (const c of CASES.filter((x) => !["coaching", "hinglish"].includes(x.id))) {
+      const a = await analyze(c.text, { now: NOW });
+      expect(a.items.some((i) => i.localized), c.id).toBe(false);
+    }
+  });
+
+  it("in AI mode the Why? panel still explains the AI's own statement", async () => {
+    const { explainItem } = await import("../explain");
+    const a = await analyze("हमें बेकरी के लिए वेबसाइट चाहिए। बजट 40 हज़ार रुपये है।", {
+      now: NOW,
+      modelCall: async () => ({
+        model: "mock",
+        output: { deliverable_named: true, vague_terms: [], items: [{ slot: "budget", statement: "Budget ₹40,000", quote: "बजट 40 हज़ार रुपये है", polarity: "include", condition: "none" }] },
+      }),
+    });
+    const b = a.items.find((i) => i.slot === "budget")!;
+    expect(b.statement).toBe("बजट: लगभग ₹40,000");
+    expect(b.aiStatement).toBe("Budget ₹40,000");
+    const lines = explainItem(b, a.vague).lines;
+    expect(lines.some((l) => l.label === "Statement shown in the client's language")).toBe(true);
+    expect(lines.some((l) => l.result === "fail")).toBe(false);
+  });
+
+  it("'cash on delivery' is not read as delivering orders, and cash is not listed twice", async () => {
+    const a = await analyze("We need a website for our sweet shop. Customers pay by UPI or cash on delivery.", { now: NOW });
+    const f = a.items.find((i) => i.slot === "features" && /UPI/.test(i.quote))!;
+    expect(f.statement).toBe("Payment by UPI and cash on delivery");
+  });
+});

@@ -43,6 +43,8 @@ const EXACT: Record<string, string> = {
   "No year": "साल नहीं",
   Excluded: "मना किया",
   "Proposed by the AI model": "AI मॉडल का सुझाव",
+  "Statement shown in the client's language": "कथन क्लाइंट की भाषा में दिखाया गया",
+  "rebuilt from values in the quote": "कोट के मानों से दोबारा लिखा गया",
   "Found by the rule check (no AI)": "रूल चेक से मिला (बिना AI)",
   "Added by you": "आपने जोड़ा",
   "Wording edited by you": "शब्द आपने बदले",

@@ -166,9 +166,11 @@ function statementFor(slot: SlotId, c: Clause, polarity: Polarity): string {
       const who = /(?:so(?: that)?|where|to let|to allow|taaki)\s+(people|customers|users|visitors|clients|students|patients|guests)\s+(?:can|could|will be able to|are able to)\s+([^,.;]+)/i.exec(t);
       if (who) return `${who[1].charAt(0).toUpperCase() + who[1].slice(1).toLowerCase()} can ${who[2].trim()}`;
       if (v.payment && !v.commerce) {
-        const pickup = /pick ?up|collect|takeaway|take away/i.test(t) ? "; orders picked up from the store" : /deliver/i.test(t) ? "; orders delivered to customers" : "";
+        // "Cash on delivery" is a payment method: it says nothing about delivering orders, and it is not "cash" twice.
+        const noCod = t.replace(/cash on delivery/gi, "");
+        const pickup = /pick ?up|collect|takeaway|take away/i.test(t) ? "; orders picked up from the store" : /deliver/i.test(noCod) ? "; orders delivered to customers" : "";
         const methods = ["UPI", "card", "cash on delivery", "cash", "Razorpay", "Paytm", "Google Pay", "PhonePe"].filter((m) =>
-          new RegExp(`\\b${m}\\b`, "i").test(t),
+          new RegExp(`\\b${m}\\b`, "i").test(m === "cash" ? noCod : t),
         );
         if (methods.length) return `Payment by ${methods.join(" and ")}${pickup}`;
       }

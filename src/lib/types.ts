@@ -85,6 +85,10 @@ export interface Item {
   /** Reasons the verifier could not confirm it: "support", "year". */
   checks: string[];
   edited?: boolean;
+  /** The statement is shown in the client's language (Hinglish or Hindi), rebuilt from the quote's values. */
+  localized?: boolean;
+  /** The AI's English statement, kept when the statement is shown in the client's language: it is the one the support check ran on. */
+  aiStatement?: string;
   userConfirmed?: boolean;
 }
 
@@ -133,6 +137,8 @@ export interface Analysis {
   injection?: { start: number; end: number; text: string }[];
   /** Project types found in the request (website when none is named). Missing in reviews saved before Round 3. */
   projects?: ProjectType[];
+  /** The language the client wrote in. Missing in reviews saved before Round 3. */
+  lang?: "en" | "hinglish" | "hi";
   /** Requests outside the product (logo design, social media posts...), listed so they are not priced by accident. */
   outOfScope?: OutOfScope[];
   /** Why the model call failed, if it did (for the setup check; never shown to judges). */

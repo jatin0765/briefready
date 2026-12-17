@@ -30,10 +30,12 @@ export function explainItem(item: Item, vague: VagueHit[]): { lines: CheckLine[]
   lines.push({ result: "info", label: SOURCE[item.source], detail: item.edited ? "Wording edited by you" : undefined });
   lines.push({ result: "pass", label: "Quote found word for word in the client's own lines", detail: `characters ${item.start}–${item.end}` });
 
+  if (item.localized && !item.edited) lines.push({ result: "info", label: "Statement shown in the client's language", detail: "rebuilt from values in the quote" });
   if (item.source === "rules" && !item.edited) {
     lines.push({ result: "pass", label: "Statement written by a rule template from values in the quote", detail: "no AI wording to check" });
   } else {
-    supportLines(item, lines);
+    // The support check ran on the AI's own words, so those are what the lines below explain.
+    supportLines(item.aiStatement && !item.edited ? { ...item, statement: item.aiStatement } : item, lines);
   }
 
   if (item.checks.includes(INJECTION_CHECK)) lines.push({ result: "fail", label: "The line reads like an instruction to an AI", detail: "never confirmed automatically" });
