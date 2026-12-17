@@ -53,9 +53,28 @@ export function parseSpeakers(text: string): { speakers: Speaker[]; segments: Se
 const AGENCY_HINT = /^(me|you|agency|designer|developer|dev|team|support|sales|we|us)$|\((?:agency|me|designer|developer|dev|team|us)\)/i;
 
 /** Default client: the first speaker that does not look like the agency side. */
-export function guessClient(speakers: Speaker[]): string | null {
+/** Words a client uses when asking for the work ("need a website", "budget 20k", "app chahiye"). */
+const ASKS_RE = /(?<![\p{L}])(?:website|web ?site|site|app|store|shop|page|pages|budget|need|want|chahiye|banana|banwani|banwana|वेबसाइट|ऐप|चाहिए|बजट)(?![\p{L}])/iu;
+
+/**
+ * The client is the first speaker not marked as the agency or designer. With no such marks
+ * ("A: hi" / "B: need a website for my gym"), the first of them who actually asks for something is chosen.
+ * The user can always switch the client on the review screen.
+ */
+export function guessClient(speakers: Speaker[], segments: Segment[] = [], text = ""): string | null {
   if (speakers.length === 0) return null;
-  return (speakers.find((s) => !AGENCY_HINT.test(s.name)) ?? speakers[0]).name;
+  const candidates = speakers.filter((s) => !AGENCY_HINT.test(s.name));
+  if (!candidates.length) return speakers[0].name;
+  const said = (name: string) =>
+    segments
+      .filter((g) => g.speaker === name)
+      .map((g) => text.slice(g.start, g.end))
+      .join(" ");
+  if (segments.length && !ASKS_RE.test(said(candidates[0].name))) {
+    const asker = candidates.find((s) => ASKS_RE.test(said(s.name)));
+    if (asker) return asker.name;
+  }
+  return candidates[0].name;
 }
 
 /** Offsets that count as the client's own words. Prose (no speakers) is all client. */

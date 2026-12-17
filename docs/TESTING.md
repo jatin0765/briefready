@@ -4,7 +4,7 @@ Everything below was run on 17 December 2026 on a production build (`npm run bui
 
 ## Automated tests (CI)
 
-`npm test`: 179 tests in 15 files, all passing. New in Round 3:
+`npm test`: 181 tests in 15 files, all passing. New in Round 3:
 
 | File | Tests | What it proves |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ Everything below was run on 17 December 2026 on a production build (`npm run bui
 | Pasted HTML with a `<script>` | 200 | Reviewed; in the app the HTML is first turned into plain text |
 | CRLF line endings and tabs | 200 | Normal review |
 | Devanagari | 200 | Normal review, quotes in Devanagari |
-| A chat where the chosen client speaker does not exist | 200 | Falls back to the first non-agency speaker; the user can switch the client |
+| A chat where the chosen client speaker does not exist | 200 | Falls back to the speaker who asks for the work (fixed in Round 3: it used to pick whoever spoke first); the user can switch the client |
 | Streamed (`Accept: application/x-ndjson`) | 200 | Progress lines, then the result |
 
 No input produced a 500 or a hang.

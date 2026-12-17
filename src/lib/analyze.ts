@@ -78,7 +78,7 @@ export async function analyze(rawText: string, opts: AnalyzeOptions = {}): Promi
   if (rawText.length > MAX_CHARS) notices.push(`Only the first ${MAX_CHARS.toLocaleString("en-IN")} characters were reviewed.`);
 
   const { speakers, segments } = parseSpeakers(text);
-  const client = speakers.length ? (opts.clientSpeaker && speakers.some((s) => s.name === opts.clientSpeaker) ? opts.clientSpeaker : guessClient(speakers)) : null;
+  const client = speakers.length ? (opts.clientSpeaker && speakers.some((s) => s.name === opts.clientSpeaker) ? opts.clientSpeaker : guessClient(speakers, segments, text)) : null;
   const ranges = clientRanges(segments, client);
   const inClient = (s: number, e: number) => inRanges(ranges, s, e);
   const clientText = ranges.map(([s, e]) => text.slice(s, e)).join("\n");

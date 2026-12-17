@@ -44,3 +44,16 @@ describe("odd input never breaks the review", () => {
     expect(b.items.map((i) => [i.slot, i.quote])).toEqual(a.items.map((i) => [i.slot, i.quote]));
   });
 });
+
+describe("who is the client in a chat", () => {
+  it("with no agency marks, the speaker who asks for the work is the client", async () => {
+    const a = await analyze("[10:00] A: hi\n[10:01] B: need a website for my gym, budget 20k", {});
+    expect(a.clientSpeaker).toBe("B");
+    expect(a.items.length).toBeGreaterThan(0);
+  });
+
+  it("a speaker marked as the agency is never chosen, as before", async () => {
+    const a = await analyze("[10:00] Arjun (agency): what do you need?\n[10:01] Kavya: A website for my yoga studio.", {});
+    expect(a.clientSpeaker).toBe("Kavya");
+  });
+});
