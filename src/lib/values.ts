@@ -66,6 +66,14 @@ export function findAmounts(text: string): number[] {
     }
     if (v > 0 && Number.isFinite(v)) out.push(v);
   }
+  // "25,000 se zyada nahi" or "not more than 40,000": a grouped number next to a budget limit is an amount,
+  // even without ₹ or "rupees". Plain numbers elsewhere ("40 products", "2026") are never read as money.
+  if (!out.length && /budget|zyada nahi|jyada nahi|not more than|no more than|maximum|max(?![\p{L}])/iu.test(t)) {
+    for (const g of t.matchAll(/(?<![\d.])\d{1,3}(?:,\d{2,3})+(?![\d,])/g)) {
+      const v = toNumber(g[0]);
+      if (v >= 1000) out.push(v);
+    }
+  }
   return out;
 }
 
@@ -92,6 +100,8 @@ export function findDates(text: string, ref: Date = new Date()): DateValue[] {
   return results
     .filter((r) => r.start.isCertain("day") || r.start.isCertain("month"))
     .filter((r) => !/^(?:today|now|tonight)$/i.test(r.text.trim()))
+    // "next month" or "next week" names no day: it is a vague time, not a date (asked about as Unclear).
+    .filter((r) => /\d/.test(r.text) || r.start.isCertain("day") || !/\b(?:next|this|coming|following)\b/i.test(r.text))
     // "in 3 weeks" is a duration, kept as said, not turned into a calendar date
     .filter((r) => findDurations(r.text).length === 0)
     // "January 1.5L" or "March 25k": the number is an amount, not a day.
@@ -102,7 +112,9 @@ export function findDates(text: string, ref: Date = new Date()): DateValue[] {
       // A year counts as stated if it is written in four digits, or the date is relative ("next week", "tomorrow").
       // A two-digit year ("20 January 20") does not: it was read as 2020, which the client did not mean.
       const hasYear = r.start.isCertain("year") && (/(?<!\d)(?:19|20)\d{2}(?!\d)/.test(r.text) || !/\d/.test(r.text));
-      return { text: r.text, hasYear, hasDay: r.start.isCertain("day"), iso };
+      // "end of March 2027" or "mid April": the client named a month, not a day, so no day is shown.
+      const roughDay = /\b(?:end|mid(?:dle)?|early|late|beginning|start)\b/i.test(text.slice(Math.max(0, r.index - 20), r.index + r.text.length));
+      return { text: r.text, hasYear, hasDay: r.start.isCertain("day") && !roughDay, iso };
     });
 }
 

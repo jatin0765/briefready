@@ -15,15 +15,15 @@ interface VagueTerm {
  */
 export const VAGUE_TERMS: VagueTerm[] = [
   // Deadline
-  { pattern: "quickly|asap|as soon as possible|urgent(?:ly)?|soon|jaldi|jldi|jaldi se jaldi|turant|fatafat|at the earliest|jitna jaldi ho sake|जल्दी से जल्दी|जल्दी|जल्द|तुरंत|फटाफट|अर्जेंट|agle mahine|agle hafte|अगले महीने|अगले हफ़्ते|अगले हफ्ते|before diwali|by diwali|diwali se pehle|diwali tak|before the festive season|festive season|wedding season|दिवाली से पहले|दिवाली तक", slot: "deadline", needs: "date" },
+  { pattern: "quickly|asap|as soon as possible|urgent(?:ly)?|soon|jaldi|jldi|jaldi se jaldi|turant|fatafat|at the earliest|jitna jaldi ho sake|जल्दी से जल्दी|जल्दी|जल्द|तुरंत|फटाफट|अर्जेंट|agle mahine|agle hafte|अगले महीने|अगले हफ़्ते|अगले हफ्ते|next week|next month|this week|this month|coming week|coming month|timeline is flexible|flexible timeline|no fixed deadline|no rush|koi jaldi nahi|before diwali|by diwali|diwali se pehle|diwali tak|before the festive season|festive season|wedding season|दिवाली से पहले|दिवाली तक", slot: "deadline", needs: "date" },
   // Pages and scope size
-  { pattern: "simple|basic|small|minimal|clean and simple|chhota|chota|chhoti|choti|simple sa|simple si|सिंपल सी|सिंपल सा|सिंपल|साधारण|छोटी|छोटा|बेसिक|jitne zaroori|jitne zaruri|jitne chahiye|जितने ज़रूरी|जितने जरूरी|जितने चाहिए", slot: "pages", needs: "count" },
+  { pattern: "simple|basic|small|minimal|clean and simple|chhota|chota|chhoti|choti|simple sa|simple si|सिंपल सी|सिंपल सा|सिंपल|साधारण|छोटी|छोटा|बेसिक|jitne zaroori|jitne zaruri|jitne chahiye|जितने ज़रूरी|जितने जरूरी|जितने चाहिए|pages aap decide karo|pages aap dekh lo|whatever pages you think|whatever pages|pages are up to you|you decide the pages|पेज आप तय करें", slot: "pages", needs: "count" },
   // Design
   { pattern: "modern|sleek|attractive|beautiful|professional(?:-| )looking|premium|fancy|stylish|trendy|cool|accha dikhne wala|achha dikhne wala|acchi dikhne wali|achhi dikhne wali|mast|badhiya|badiya|sundar|jhakaas|मॉडर्न|आधुनिक|सुंदर|सुन्दर|आकर्षक|प्रीमियम|बढ़िया|अच्छी दिखने वाली|अच्छा दिखने वाला|स्टाइलिश", slot: "design", needs: "reference" },
   // Budget
-  { pattern: "flexible|negotiable|reasonable|affordable|cheap|low cost|kam budget|kam paise|kam paison|sasta|sasti|budget friendly|budget-friendly|let'?s discuss|we can discuss|dekh lenge|baat kar lenge|baad me batayenge|baad mein batayenge|सस्ता|सस्ती|कम बजट|कम पैसे|बजट फ्लेक्सिबल|फ्लेक्सिबल|देख लेंगे|बात कर लेंगे|बाद में बताएंगे|बाद में बताएँगे", slot: "budget", needs: "amount" },
+  { pattern: "flexible|negotiable|reasonable|affordable|cheap|low cost|kam budget|kam paise|kam paison|sasta|sasti|depends on your quote|as per your quote|based on your quote|aapke quote ke hisaab se|jitna kam ho sake|budget friendly|budget-friendly|let'?s discuss|we can discuss|dekh lenge|baat kar lenge|baad me batayenge|baad mein batayenge|सस्ता|सस्ती|कम बजट|कम पैसे|बजट फ्लेक्सिबल|फ्लेक्सिबल|देख लेंगे|बात कर लेंगे|बाद में बताएंगे|बाद में बताएँगे", slot: "budget", needs: "amount" },
   // Features
-  { pattern: "user[- ]friendly|easy to use|seamless|smooth|all features|everything|etc\\.?|and so on|sab kuch|sabkuch|saare features|सब कुछ|सारे फीचर्स|वगैरह|आदि", slot: "features", needs: "decision" },
+  { pattern: "user[- ]friendly|easy to use|seamless|smooth|all features|everything|etc\\.?|and so on|sab kuch|sabkuch|saare features|सब कुछ|सारे फीचर्स|वगैरह|आदि|all the usual features|the usual features|usual features|standard features|all the features", slot: "features", needs: "decision" },
   // Devices
   { pattern: "all devices|works everywhere", slot: "devices", needs: "decision" },
 ];
@@ -51,6 +51,16 @@ export function findVague(text: string, allowed?: (start: number, end: number) =
       if (t.slot === "pages") {
         const next = text.slice(end, end + 20).toLowerCase();
         if (/^\s*(?:seo|features?|functionality|forms?|contact form|info|information|details|maintenance|support|analytics|hosting|setup|training|changes|edits|animations?|integrations?|admin|dashboard|booking|payments?|chatbot|search)\b/.test(next)) continue;
+      }
+      // "next week" is only a vague deadline when it is about the deadline ("needed next month"),
+      // not "the photographer will share photos next week".
+      if (t.slot === "deadline" && /^(?:next|this|coming) (?:week|month)$/i.test(m[0])) {
+        // Look only at the same sentence.
+        const from = Math.max(text.lastIndexOf(".", start), text.lastIndexOf("\n", start), text.lastIndexOf("।", start)) + 1;
+        const stops = [".", "\n", "।"].map((c) => text.indexOf(c, end)).filter((i) => i >= 0);
+        const near = text.slice(from, stops.length ? Math.min(...stops) : text.length).toLowerCase();
+        if (!/deadline|live|launch|ready|need it|needed|chahiye|tak|deliver|complete|finish|done|by |before /.test(near)) continue;
+        if (/photo|content|text|send|share|logo|call|meeting|pay/.test(near)) continue;
       }
       if (t.slot === "deadline" && /^(fast|quick)$/i.test(m[0])) {
         const near = text.slice(end, end + 25).toLowerCase();

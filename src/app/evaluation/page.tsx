@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Wordmark } from "@/components/Header";
 import { CASES, P1_SLOTS, type EvalCase } from "@/lib/eval/cases";
 import { HINGLISH_CASES } from "@/lib/eval/hinglish-cases";
+import { HELDOUT_CASES } from "@/lib/eval/heldout-cases";
 import { RECORDED_RUN } from "@/lib/eval/recorded";
 import { runEval } from "@/lib/eval/run";
 import { SLOT_BY_ID } from "@/lib/slots";
@@ -25,6 +26,12 @@ async function ruleEval() {
 async function hinglishEval() {
   "use cache";
   return runEval({ withPlain: false, cases: HINGLISH_CASES });
+}
+
+/** The Round 3 held-out set, as it scores today (after the first-run errors were fixed). */
+async function heldoutEval() {
+  "use cache";
+  return runEval({ withPlain: false, cases: HELDOUT_CASES });
 }
 
 type RuleRun = Awaited<ReturnType<typeof runEval>>;
@@ -99,6 +106,8 @@ export default async function EvaluationPage() {
   const b = ev.briefready;
   const hev = await hinglishEval();
   const hb = hev.briefready;
+  const oev = await heldoutEval();
+  const ob = oev.briefready;
   const computed = new Date(ev.computedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 
   return (
@@ -235,6 +244,42 @@ export default async function EvaluationPage() {
           </div>
           <RuleTable ev={hev} cases={HINGLISH_CASES} />
           <p className="mt-3 text-[13px] text-ink-3">The two misses are on one Hinglish line that asks for a gallery and a form, rules out a blog and says “maybe later” in a single clause: the rule check marks both decisions Unclear, the safe direction.</p>
+        </section>
+
+        {/* Round 3: held-out set */}
+        <section className="mt-16">
+          <h2 className="font-serif text-[28px] leading-tight font-semibold text-ink">A held-out set: 20 requests labelled before the first run</h2>
+          <p className="mt-2 max-w-[70ch] text-[15px] leading-relaxed text-ink-2">
+            Twenty new requests (English, Hinglish, Hindi, chats, an e-mail, an app and an online store) were written and labelled on 17 December 2026 and committed to the
+            repository before BriefReady was run on any of them, so the commit time is the proof. The first run is the held-out result. It found real errors, which were then fixed;
+            after that the set is a regression set, like the other two.
+          </p>
+          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+            <div className="paper px-5 py-4">
+              <div className="text-[13px] font-semibold text-ink-3">First run (held-out result)</div>
+              <ul className="mt-2 space-y-1 text-[14.5px] text-ink">
+                <li><b className="tabular-nums">87 / 100</b> decisions match the labels</li>
+                <li><b className="tabular-nums">2</b> marked Confirmed when they are not</li>
+                <li><b className="tabular-nums">2</b> numbers in the brief the client never wrote</li>
+                <li><b className="tabular-nums">1</b> vague word in the brief</li>
+              </ul>
+            </div>
+            <div className="paper px-5 py-4">
+              <div className="text-[13px] font-semibold text-ink-3">Today, after fixing the causes (no longer held-out)</div>
+              <ul className="mt-2 space-y-1 text-[14.5px] text-ink">
+                <li><b className="tabular-nums">{ob.p1Correct} / {oev.p1Decisions}</b> decisions match the labels</li>
+                <li><b className="tabular-nums">{ob.falseConfirmed}</b> marked Confirmed when they are not</li>
+                <li><b className="tabular-nums">{ob.inventedNumbersInBrief}</b> numbers in the brief the client never wrote</li>
+                <li><b className="tabular-nums">{ob.vagueWordsInBrief}</b> vague words in the brief</li>
+              </ul>
+            </div>
+          </div>
+          <div className="mt-4 max-w-[75ch] space-y-2 text-[14px] leading-relaxed text-ink-2">
+            <p><b className="text-ink">What the first run found.</b> “Deadline: end of March 2027” became “31 March 2027” (a day the client never wrote). “Next month tak chahiye” became a confirmed January date. “25,000 se zyada nahi” (a maximum) was read as ruling something out. A business named in one sentence and the website in the next gave no goal. A page list next to an order page was missed. “Register online” in Hindi was not read as a feature.</p>
+            <p><b className="text-ink">What is still different from the labels.</b> The online-store request: “cart and checkout” confirms Features because a store asks about payment and shipping as their own decisions (both Missing, so the quote stays Blocked); the label follows the website rule. And “We’re a startup” gives no goal at all where the label says Unclear: both lead to a question.</p>
+            <p><b className="text-ink">Limits.</b> One labeller (the builder), written requests, rule check only.</p>
+          </div>
+          <RuleTable ev={oev} cases={HELDOUT_CASES} />
         </section>
 
         {/* Other automated checks */}

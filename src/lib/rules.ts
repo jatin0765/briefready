@@ -55,9 +55,9 @@ const PURPOSE = W("to sell|to show|to showcase|to promote|to get|to attract|to t
 
 const PAGE_HINT = W("pages?|sections?|screens?|show|display|include|list|showcase|dikhana|dikhe|landing page|one[- ]pager|single[- ]page|gallery|menu|home ?page|about|contact|blog");
 const FEATURE_HINT = W(
-  "ship|ships|shipping|courier|deliver|delivers|home delivery|customers?|users?|visitors?|people|log ?in|login|sign ?up|form|forms|search|filter|booking|book|order|orders|ordering|payment|payments|pay|checkout|cart|whatsapp|chat|chatbot|newsletter|admin|dashboard|track|tracking|notifications?|reviews?|upload|download|map|maps|delivery|pickup|pick up|upi|cod",
+  "ship|ships|shipping|courier|deliver|delivers|home delivery|customers?|users?|visitors?|people|log ?in|login|sign ?up|form|forms|search|filter|booking|book|order|orders|ordering|payment|payments|pay|checkout|cart|whatsapp|chat|chatbot|newsletter|admin|dashboard|track|tracking|notifications?|reviews?|upload|download|map|maps|delivery|pickup|pick up|upi|cod|register|registration|enrol|enroll|enquiry|enquiries|enquire|donate|donation|subscribe",
 );
-const BUDGET_HINT = W("budget|cost|costs|price|pricing|quote|charges|rate|kitna|paisa|paise|rupees?|lakhs?|lacs?") ;
+const BUDGET_HINT = W("budget|cost|costs|price|pricing|quote|charges|rate|kitna|paisa|paise|rupees?|lakhs?|lacs?|not more than|no more than|maximum|se zyada nahi|se jyada nahi") ;
 const DEADLINE_HINT = W("deadline|launch|live|go live|ready|deliver|delivered|by|before|within|till|until|tak|jaldi|asap|urgent|due");
 const CONTENT_HINT = W(
   "content|copy|copywriting|text|photos?|images?|pictures?|videos?|write|written|writing|material|details",
@@ -76,8 +76,11 @@ export function detectProject(raw: string): { deliverable: boolean; appOnly: boo
   return { deliverable, appOnly: !deliverable && APP_ONLY.test(text) };
 }
 
+/** "25,000 se zyada nahi" or "not more than ₹30,000" sets a maximum; it does not rule anything out. */
+const MAXIMUM_RE = /(?:se|say)\s+(?:zyada|jyada|zada|adhik)\s+(?:nahi|nahin|nhi)|(?:not|no)\s+more\s+than|से\s+(?:ज़्यादा|ज्यादा|अधिक)\s+(?:नहीं|नही)/giu;
+
 function polarityOf(text: string): Polarity {
-  return EXCLUDE_RE.test(text) ? "exclude" : "include";
+  return EXCLUDE_RE.test(text.replace(MAXIMUM_RE, " ")) ? "exclude" : "include";
 }
 
 function conditionOf(text: string): Condition {
@@ -107,8 +110,8 @@ const LANGS = ["English", "Hindi", "Marathi", "Tamil", "Telugu", "Bengali", "Guj
  * "ek sundar si website") is left out of it: the quote still shows the client's words, and the word is asked about
  * under its own decision.
  */
-function withoutVague(s: string): string {
-  const hits = findVague(s).filter((v) => v.slot !== "goal");
+function withoutVague(s: string, keep: SlotId = "goal"): string {
+  const hits = findVague(s).filter((v) => v.slot !== keep);
   if (!hits.length) return s;
   let out = s;
   for (const h of [...hits].sort((a, b) => b.start - a.start)) out = out.slice(0, h.start) + out.slice(h.end);
@@ -133,7 +136,10 @@ function statementFor(slot: SlotId, c: Clause, polarity: Polarity): string {
       if (v.amounts.length === 1) return `Budget: about ${formatINR(v.amounts[0])}`;
       return cleanClause(t);
     case "deadline":
-      if (v.durations.length && !v.dates.length) return `Needed ${v.durations[0].replace(/^(?:we need it|need it)\s+/i, "")}`;
+      if (v.durations.length && !v.dates.length) {
+        const d = v.durations[0].replace(/^(?:we need it|need it)\s+/i, "");
+        return `Needed ${d.charAt(0).toLowerCase()}${d.slice(1)}`;
+      }
       if (v.dates.length) {
         const d = v.dates[0];
         return d.hasYear ? `Live by ${formatDateValue(d)}` : `Live by ${d.text.replace(/^(?:on|by|before)\s+/i, "")} (year not stated)`;
@@ -178,7 +184,8 @@ function statementFor(slot: SlotId, c: Clause, polarity: Polarity): string {
         if (/pick ?up|collect|takeaway|take away/i.test(t)) return "Orders are picked up from the store";
         if (/deliver/i.test(t)) return "Orders are delivered to customers";
       }
-      return cleanClause(t);
+      // A size or look word in the same sentence ("a simple one-page website") belongs to another decision.
+      return withoutVague(cleanClause(t), "features");
     }
     case "design":
       if (/logo/i.test(t) && /have|ready|existing|already|hai/i.test(t)) return "Client already has a logo";
@@ -215,7 +222,8 @@ const RULES: SlotRule[] = [
       const v = extractValues(c.text);
       if (v.counts.length) return true;
       if (CONTENT_OWNER.test(c.text) && CONTENT_HINT.test(c.text)) return false;
-      return PAGE_HINT.test(c.text) && v.pageNames.length > 0 && !/order|book|pay/i.test(c.text);
+      // A line about ordering or booking is a feature line, unless it also lists two or more pages.
+      return PAGE_HINT.test(c.text) && v.pageNames.length > 0 && (!/order|book|pay/i.test(c.text) || v.pageNames.length >= 2);
     },
   },
   {
@@ -278,5 +286,35 @@ export function ruleItems(text: string, ranges: [number, number][]): Item[] {
       });
     }
   }
+  // "We own a restaurant in Noida. Website with menu..." : the business and the website are in two sentences.
+  // If no single sentence states the goal, the sentence where the client says what their business is becomes the goal,
+  // but only when a deliverable is named somewhere and the business is a specific kind (not just "a startup").
+  if (!items.some((i) => i.slot === "goal")) {
+    const clauses = splitClauses(text, ranges);
+    const named = clauses.some((c) => DELIVERABLE.test(shadow(c.text)) || APP_GOAL.test(shadow(c.text)));
+    const own = named ? clauses.find((c) => SELF_BUSINESS.test(shadow(c.text))) : undefined;
+    if (own) {
+      items.push({
+        id: `r${own.start}-goal`,
+        slot: "goal",
+        statement: cleanClause(own.text),
+        quote: own.text,
+        start: own.start,
+        end: own.end,
+        polarity: "include",
+        condition: "none",
+        source: "rules",
+        values: extractValues(own.text),
+        checks: [],
+      });
+      items.sort((x, y) => x.start - y.start);
+    }
+  }
   return items;
 }
+
+/** "We are a hardware store in Kanpur", "I run a physiotherapy clinic", "hum ek bakery chalate hain". */
+const SELF_BUSINESS = new RegExp(
+  `(?<![\\p{L}])(?:we are|we're|i am|i'm|we run|i run|we own|i own|we have|hum|hamari|hamara|humari|humara)\\s+(?:an?\\s+|ek\\s+|our\\s+)?(?:[\\p{L}-]+\\s+){0,3}(?:bakery|cafe|café|restaurant|shop|store|clinic|salon|gym|school|coaching|hotel|boutique|agency|firm|studio|ngo|dairy|pharmacy|hospital|academy|institute|centre|center|dukaan|dukan|kirana)(?![\\p{L}])`,
+  "iu",
+);

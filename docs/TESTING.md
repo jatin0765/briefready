@@ -4,7 +4,7 @@ Everything below was run on 17 December 2026 on a production build (`npm run bui
 
 ## Automated tests (CI)
 
-`npm test`: 162 tests in 14 files, all passing. New in Round 3:
+`npm test`: 179 tests in 15 files, all passing. New in Round 3:
 
 | File | Tests | What it proves |
 | --- | --- | --- |
@@ -14,6 +14,7 @@ Everything below was run on 17 December 2026 on a production build (`npm run bui
 | `unicode.test.ts` | 12 | Devanagari words are never cut at a vowel sign or virama; letters typed composed or decomposed match; zero-width joiners; mixed-script quotes; the danda ends a sentence; Devanagari speaker names |
 | `reliability.test.ts` | 12 | Pasted HTML to plain text (and ordinary text with < or > untouched); odd input never breaks a review; the same request twice gives the same review |
 | `model-mode.test.ts` | 6 | The Round 3 features with the AI on: the model is replaced by fixed answers written the way Gemini answers (English statements, exact quotes in the client's script, website slots only). The bakery reply maps to its 5 questions; a reply quote the AI made up is removed; the app and store samples get their own decisions from the AI's website slots; a logo line is out of scope; English statements are supported by Devanagari quotes; a statement that adds a number or feature the Hindi quote lacks is held. Writing these found three real gaps, now fixed: "pick up" and "pickup" did not match, several common Hindi nouns (मरीज़, डॉक्टर्स) were missing from the word list, and a "new logo" request could settle the design decision |
+| `heldout.test.ts` | 9 | The causes of the held-out first-run errors, each fixed with a test ("end of March 2027" is not the 31st; "next month tak" is vague; "photos next week" is not a deadline; "25,000 se zyada nahi" is a maximum; a goal across two sentences; "we're a startup" is not a goal; Hindi "register online" is a feature; vague words of other decisions stay out of feature lines), and the set as a regression set (98 of 100) |
 | `realistic.test.ts` (added) | 2 | An e-mail "Subject:" line is not part of the goal quote; "premium" stays out of the goal line of the brief |
 
 ## API: bad and odd input (`POST /api/analyze`)
@@ -54,6 +55,10 @@ No input produced a 500 or a hang.
 | Contradicting reply | Budget and payment contradictions shown with both quotes; "Use the reply" replaces the earlier words; double-clicking a choice records it once |
 | Too many reviews from one connection | After many test runs from one machine the server answered "Too many reviews from this connection. Please try again in an hour." and the request text stayed in the box (the rate limit works as designed) |
 | Console errors | None in any journey except the expected network error while offline |
+
+## Held-out evaluation
+
+20 new requests were labelled and committed (`f74777a`) before the first run. First run: 87 of 100 decisions as labelled, 2 false Confirmed, 2 invented numbers in the brief, 1 vague word in the brief. The causes were fixed (see `heldout.test.ts`); after that: 98 of 100, 1 false Confirmed (the online store, by design), 0 invented numbers, 0 vague words. Only the first run counts as held-out.
 
 ## Accessibility
 

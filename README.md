@@ -242,7 +242,7 @@ Website decisions:
 | Motion (for React) | 15.0.2 | Springs, layout animations, 3D scene, tile flips |
 | Zod | 4.6.7 | Validates every model response |
 | chrono-node | 2.10.3 | Date parsing (keeps whether a year was stated) |
-| Vitest | 5.1.2 | 162 tests in 14 files: engine, both evaluations, prompt injection, manual add and explanations, model cool-down, second provider, seeded fuzz tests, and in Round 3 reply reconciliation, project types, Hindi and Hinglish, Unicode and odd input |
+| Vitest | 5.1.2 | 179 tests in 15 files: engine, both evaluations, prompt injection, manual add and explanations, model cool-down, second provider, seeded fuzz tests, and in Round 3 reply reconciliation, project types, Hindi and Hinglish, Unicode and odd input |
 | axe-core | 4.14.1 | Accessibility audit (WCAG 2.1 A and AA) of 16 screens, light and dark |
 | GitHub Actions | | CI: type check, lint, tests and a production build on every push |
 | Fontsource: Newsreader, Hanken Grotesk, Noto Sans Devanagari | 5.3 | Self-hosted fonts, including Hindi |
@@ -267,17 +267,19 @@ Ten requests (bakery, one-liner, Hinglish, chat, clinic, photographer, coaching,
 
 **Round 3: Hinglish and Hindi set.** Ten more requests (Hinglish, Devanagari, mixed scripts, a chat and an instruction-to-the-AI line), labelled before the first run with the same rules, rule check only. First run: 46 of 50 with zero false Confirmed. After adding two Hindi phrases to the vague-word list: **48 of 50, zero false Confirmed**. The two misses are false Unclear on one Hinglish line that asks for two things, rules out a third and says "maybe later" in one clause (the safe direction). On the evaluation page and in `src/lib/eval/hinglish-cases.ts`. With project types added, the English set still scores 50 of 50; one of its ten (the saree shop with "add to cart and checkout") is now recognised as an online store, which it is.
 
+**Round 3: a held-out set.** Twenty new requests (English, Hinglish, Hindi, chats, an e-mail, an app and a store) were labelled and committed (`f74777a`, 17 Dec, 14:57) before BriefReady was run on any of them. **First run, the held-out result: 87 of 100, with 2 false Confirmed, 2 numbers in the brief the client never wrote, and 1 vague word in the brief.** It found real bugs: "end of March 2027" became "31 March 2027", "next month" became a confirmed date, "25,000 se zyada nahi" was read as ruling something out, and a goal split across two sentences was missed. These were fixed with tests; the set now scores 98 of 100 with 0 invented numbers, but that number is no longer held-out. The one false Confirmed left is by design: an online store's "cart and checkout" confirms Features because payment and shipping are their own decisions (both Missing, so the quote stays Blocked). Details on the evaluation page and in `src/lib/eval/heldout-cases.ts`.
+
 **Read the caveats before quoting these numbers:** the set is small and labelled by us; three rule-check mistakes were fixed on these same cases (so 50 of 50 is a regression check, not a held-out score); free-tier limits meant 3 of 10 reviews ran on the rule check and the plain prompt failed on 2 cases. Full details: [docs/EVALUATION.md](docs/EVALUATION.md). The runner is `src/lib/eval/` and `GET /api/eval?run=1&token=...` (locked: needs `EVAL_TOKEN` on the server, because each run makes about 20 model calls).
 
 ## Testing and quality
 
 | What | How | Result |
 | --- | --- | --- |
-| Unit and integration tests | `npm test` (Vitest), run by CI on every push | 162 passing in 14 files |
+| Unit and integration tests | `npm test` (Vitest), run by CI on every push | 179 passing in 15 files |
 | Seeded fuzz tests | Random requests mixing English, Hindi, Hinglish, emoji, ₹ amounts, curly quotes and zero-width characters: quotes must be found with exact offsets, invented words never match, added numbers always fail, the whole pipeline never throws | Found and fixed 4 real bugs: emoji shifted highlight offsets; "January 1.5L" read as 1 January; "January 2027" written as 1 January 2027; "20 January 20" read as the year 2020 |
 | Prompt injection | 8 English and Hinglish attack lines must be caught; samples and the 10 evaluation cases must raise no false alarm; a model that obeys the attack still cannot confirm anything | Passing |
 | Accessibility | `npm run a11y` (axe-core, WCAG 2.1 A and AA) on home, review, add dialog, brief, reply panel, online-store review, Hindi review and evaluation, light and dark | 0 violations (Round 3 fixed one dark-mode contrast issue in the reply panel) |
-| Evaluation regression | The 10 English and 10 Hinglish/Hindi labelled cases with the rule check | 50 of 50 and 48 of 50; 0 false Confirmed in both |
+| Evaluation regression | The 10 English, 10 Hinglish/Hindi and 20 held-out labelled cases with the rule check | 50 of 50, 48 of 50 and 98 of 100 (first held-out run: 87 of 100); 0, 0 and 1 false Confirmed (the store case, by design) |
 | Reply reconciliation | The bakery reply mapped answer by answer; contradictions in budget, page count, date and payment; accept, don't use, undo; a reply that answers nothing; a reply that is only "Thanks!"; a requirement added by hand from the reply | 16 tests |
 | Project types | Detection (including "WhatsApp", "approve" and "web app" not taken as apps), app/store/landing decisions, mixed requests, "cash on delivery" is payment not shipping, out-of-scope requests, website path unchanged | 18 tests |
 | Hindi and Hinglish | Devanagari digits, Hindi dates, amounts, durations and page counts; Hindi vague words and negation on whole words only; support check across scripts; Hindi AI-instruction lines; Hindi questions for every decision | 18 tests, plus 12 Unicode tests |
@@ -403,7 +405,7 @@ cd briefready
 npm install
 cp .env.example .env.local   # add GEMINI_API_KEY (optional)
 npm run dev                  # http://localhost:3000
-npm test                     # 162 tests
+npm test                     # 179 tests
 npm run typecheck && npm run lint
 npm run a11y                 # needs the app running on port 3100 and Python Playwright
 ```
@@ -451,7 +453,7 @@ Never commit a key. `.env*` files are git-ignored; on Vercel the key is an envir
 
 For freelancers and small agencies in India who quote from WhatsApp messages. In order, with what each needs:
 
-1. **A held-out evaluation with a second labeller (next).** Both evaluation sets were written and labelled by the builder and used during development. A second person labelling 30 new requests, kept out of development, would give an honest accuracy number. Needs: one more person and about two days.
+1. **A second labeller and AI-mode accuracy (next).** The held-out set in Round 3 was labelled by the builder alone and run with the rule check only. A second person labelling the next 30 requests, and running them with the AI on a paid key several times, would give an independent accuracy number and run-to-run agreement. Needs: one more person, about two days, and about ₹200 of model calls.
 2. **Claim-level support check.** Today a statement passes if its numbers, its named features and 60% of its words are in the quote. Checking each claim (amount, date, feature, exclusion) separately would catch more meaning errors. Needs: about a week, using the 20 labelled cases as regression tests.
 3. **Several replies and a shareable record.** Stack more than one reply, and export the decision history with the brief, so the freelancer and the client agree on what changed. Needs: a small change to `reconcile.ts` and the brief export.
 4. **Choose or correct the project type by hand,** and add types users ask for (for example a booking system). Needs: the slot sets are already data, so mainly interface work.

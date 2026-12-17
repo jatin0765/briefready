@@ -54,3 +54,12 @@ Devanagari vowel signs and the virama are combining marks, not letters, so word-
 - AI-mode tests for every Round 3 feature with fixed model answers in Gemini's format (`model-mode.test.ts`); they found and fixed three gaps ("pick up" vs "pickup", missing common Hindi nouns, a "new logo" request settling design).
 - App questions say "screens" instead of "pages"; "before Diwali" and similar festival deadlines ask for a date.
 - README screenshots for the Round 3 features. Accessibility (16 screens, 0 violations) and the interface matrix re-run on the final build.
+
+### Carried into Round 3 from the Round 2 PDF (page 11, "Also carried into Round 3")
+- **Edit history (done):** every change to a review is kept with its time in "History of changes": wording edits, removals and restores, confirmations, "not needed" and taking it back, requirements added from the client's words, and reply decisions. Kept across reloads; Hindi lines.
+- **Held-out evaluation (done in part):** 20 new requests labelled and committed before the first run (`f74777a`). First run 87/100 with 2 false Confirmed and 2 invented numbers; causes fixed with tests; now 98/100. Not done: a second labeller and run-to-run agreement with the AI (needs a second person and a paid key).
+- **Paid model key (not done):** still on free tiers, because of cost for a solo student team. The app says when the AI is busy and falls back to the rule check.
+- **User-testing fixes:** waiting for the Round 3 testers.
+
+### Also finished from the Round 2 commitment text
+- **Hinglish statements in the review:** for a Hinglish or Hindi request, template statements are shown in the client's language ("Budget: lagbhag ₹30,000", "बजट: लगभग ₹40,000"), rebuilt from the quote's values.
