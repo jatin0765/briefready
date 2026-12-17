@@ -55,6 +55,11 @@ Devanagari vowel signs and the virama are combining marks, not letters, so word-
 - App questions say "screens" instead of "pages"; "before Diwali" and similar festival deadlines ask for a date.
 - README screenshots for the Round 3 features. Accessibility (16 screens, 0 violations) and the interface matrix re-run on the final build.
 
+### 17 December, evening: service status
+- `/status` page and `GET /api/analyze` JSON: which AI path answered, review time per path (median, 90%), quote-check removals, fallbacks, held instruction lines, models cooling down. Counts and times only, no request text.
+- The page reads the numbers from the review API in the browser, because the host can run the page and the API as separate server functions, which would each have their own memory.
+- Checked locally: two reviews posted, the page showed 2 reviews, 1 English and 1 Hinglish, 1 website and 1 app; no horizontal scroll at 360 px; accessibility 0 violations in light and dark.
+
 ### Carried into Round 3 from the Round 2 PDF (page 11, "Also carried into Round 3")
 - **Edit history (done):** every change to a review is kept with its time in "History of changes": wording edits, removals and restores, confirmations, "not needed" and taking it back, requirements added from the client's words, and reply decisions. Kept across reloads; Hindi lines.
 - **Held-out evaluation (done in part):** 20 new requests labelled and committed before the first run (`f74777a`). First run 87/100 with 2 false Confirmed and 2 invented numbers; causes fixed with tests; now 98/100. Not done: a second labeller and run-to-run agreement with the AI (needs a second person and a paid key).

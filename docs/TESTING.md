@@ -4,7 +4,7 @@ Everything below was run on 17 December 2026 on a production build (`npm run bui
 
 ## Automated tests (CI)
 
-`npm test`: 181 tests in 15 files, all passing. New in Round 3:
+`npm test`: 185 tests in 16 files, all passing. New in Round 3:
 
 | File | Tests | What it proves |
 | --- | --- | --- |
@@ -15,6 +15,7 @@ Everything below was run on 17 December 2026 on a production build (`npm run bui
 | `reliability.test.ts` | 12 | Pasted HTML to plain text (and ordinary text with < or > untouched); odd input never breaks a review; the same request twice gives the same review |
 | `model-mode.test.ts` | 6 | The Round 3 features with the AI on: the model is replaced by fixed answers written the way Gemini answers (English statements, exact quotes in the client's script, website slots only). The bakery reply maps to its 5 questions; a reply quote the AI made up is removed; the app and store samples get their own decisions from the AI's website slots; a logo line is out of scope; English statements are supported by Devanagari quotes; a statement that adds a number or feature the Hindi quote lacks is held. Writing these found three real gaps, now fixed: "pick up" and "pickup" did not match, several common Hindi nouns (मरीज़, डॉक्टर्स) were missing from the word list, and a "new logo" request could settle the design decision |
 | `heldout.test.ts` | 9 | The causes of the held-out first-run errors, each fixed with a test ("end of March 2027" is not the 31st; "next month tak" is vague; "photos next week" is not a deadline; "25,000 se zyada nahi" is a maximum; a goal across two sentences; "we're a startup" is not a goal; Hindi "register online" is a feature; vague words of other decisions stay out of feature lines), and the set as a regression set (98 of 100) |
+| `metrics.test.ts` | 4 | The status counts name the path that answered (Gemini, second provider, rule check, reused); count verifier removals, fallbacks and held instruction lines; never keep the request text; `GET /api/analyze` serves them with `no-store` and no key |
 | `realistic.test.ts` (added) | 2 | An e-mail "Subject:" line is not part of the goal quote; "premium" stays out of the goal line of the brief |
 
 ## API: bad and odd input (`POST /api/analyze`)
@@ -62,7 +63,7 @@ No input produced a 500 or a hang.
 
 ## Accessibility
 
-`npm run a11y` (axe-core, WCAG 2.1 A and AA): home, review, add dialog, brief, reply panel, online-store review, Hindi review and evaluation, in light and dark (16 screens). One dark-mode contrast issue (the "Accept all answers" button) was found and fixed; now 0 violations.
+`npm run a11y` (axe-core, WCAG 2.1 A and AA): home, review, add dialog, brief, reply panel, online-store review, Hindi review and evaluation, and service status, in light and dark (18 screens). One dark-mode contrast issue (the "Accept all answers" button) was found and fixed; now 0 violations.
 
 ## Known to be imperfect
 

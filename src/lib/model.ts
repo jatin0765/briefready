@@ -17,7 +17,12 @@ export const ModelOutput = z.object({
   deliverable_named: z.boolean(),
   items: z.array(ModelItem).max(40),
   vague_terms: z
-    .array(z.object({ term: z.string().min(2).max(40), slot: z.enum(SLOT_IDS as [string, ...string[]]) }))
+    .array(
+      z.object({
+        term: z.string().min(2).max(40),
+        slot: z.enum(SLOT_IDS as [string, ...string[]]),
+      }),
+    )
     .max(20)
     .default([]),
 });
@@ -26,17 +31,32 @@ export type ModelOutput = z.infer<typeof ModelOutput>;
 const JSON_SCHEMA = {
   type: "object",
   properties: {
-    deliverable_named: { type: "boolean", description: "True if the text names any deliverable (website, site, page, store, app...)." },
+    deliverable_named: {
+      type: "boolean",
+      description:
+        "True if the text names any deliverable (website, site, page, store, app...).",
+    },
     items: {
       type: "array",
       items: {
         type: "object",
         properties: {
           slot: { type: "string", enum: SLOT_IDS },
-          statement: { type: "string", description: "One short requirement in plain English, at most 12 words, using only facts in the quote." },
-          quote: { type: "string", description: "Exact words copied from the client's text that state this requirement." },
+          statement: {
+            type: "string",
+            description:
+              "One short requirement in plain English, at most 12 words, using only facts in the quote.",
+          },
+          quote: {
+            type: "string",
+            description:
+              "Exact words copied from the client's text that state this requirement.",
+          },
           polarity: { type: "string", enum: ["include", "exclude"] },
-          condition: { type: "string", enum: ["none", "conditional", "optional"] },
+          condition: {
+            type: "string",
+            enum: ["none", "conditional", "optional"],
+          },
         },
         required: ["slot", "statement", "quote", "polarity", "condition"],
       },
@@ -45,7 +65,10 @@ const JSON_SCHEMA = {
       type: "array",
       items: {
         type: "object",
-        properties: { term: { type: "string" }, slot: { type: "string", enum: SLOT_IDS } },
+        properties: {
+          term: { type: "string" },
+          slot: { type: "string", enum: SLOT_IDS },
+        },
         required: ["term", "slot"],
       },
     },
@@ -55,19 +78,24 @@ const JSON_SCHEMA = {
 
 const SLOT_HINTS: Record<string, string> = {
   goal: "Who the website is for and why (the business, the occasion, the purpose).",
-  pages: "Which pages or what the site shows (menu, photos, gallery, about, contact, blog), or how many pages.",
-  features: "What visitors can do (order, book, pay, log in, fill a form, track an order), plus payment and delivery decisions.",
+  pages:
+    "Which pages or what the site shows (menu, photos, gallery, about, contact, blog), or how many pages.",
+  features:
+    "What visitors can do (order, book, pay, log in, fill a form, track an order), plus payment and delivery decisions.",
   budget: "Money: an amount, a range, or words about the budget.",
   deadline: "When it must be live or delivered, launch dates, durations.",
   content: "Who writes or supplies the text, photos and other material.",
-  design: "Look and feel: style words, example websites, logo, colours, brand assets.",
+  design:
+    "Look and feel: style words, example websites, logo, colours, brand assets.",
   done: "What must work for the client to accept or sign off the work.",
   hosting: "Domain name, hosting, server, who owns or buys them.",
   devices: "Phones, tablets, computers, browsers, mobile friendly, responsive.",
   languages: "Which languages the site uses.",
   revisions: "How many rounds of changes are included.",
 };
-const SLOT_GUIDE = SLOTS.map((s) => `- ${s.id}: ${s.label}. ${SLOT_HINTS[s.id] ?? s.needs}`).join("\n");
+const SLOT_GUIDE = SLOTS.map(
+  (s) => `- ${s.id}: ${s.label}. ${SLOT_HINTS[s.id] ?? s.needs}`,
+).join("\n");
 
 export const SYSTEM_PROMPT = `You extract project requirements from a client's message to a web agency or freelancer.
 The message may be in English, Hindi written in Latin letters (Hinglish), Hindi in Devanagari script, or a mix.
@@ -100,39 +128,77 @@ export class ModelError extends Error {}
  * Models tried in order. If one is overloaded (503) or rate limited (429), the
  * next one is tried. 3.6 Flash is left out: it is blocked for new projects.
  */
-export const FALLBACK_MODELS = ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"];
+export const FALLBACK_MODELS = [
+  "gemini-3.8-flash",
+  "gemini-3.7-flash",
+  "gemini-3.5-flash",
+  "gemini-3.5-flash-lite",
+];
 
-const BUSY = /\b(503|429)\b|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded|quota|timed out/i;
+const BUSY =
+  /\b(503|429)\b|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded|quota|timed out/i;
 const QUOTA = /\b429\b|RESOURCE_EXHAUSTED|quota|rate limit reached/i;
 
 /**
  * Cool-down per model, kept in this server instance's memory. A model that is out of quota or busy is
  * skipped until it can answer again, so a review does not wait on calls that are certain to fail.
  */
-const coolUntil = new Map<string, { until: number; why: "day" | "minute" | "busy" }>();
+// On globalThis so the review route and the status page see the same cool-downs.
+type Cool = { until: number; why: "day" | "minute" | "busy" };
+const coolUntil: Map<string, Cool> = ((
+  globalThis as unknown as { __briefreadyCool?: Map<string, Cool> }
+).__briefreadyCool ??= new Map<string, Cool>());
 
 /** Milliseconds until the next midnight in California, when Gemini's daily quotas reset. */
 function msToPacificMidnight(now = Date.now()): number {
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(new Date(now));
-  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0) % 24;
-  const elapsed = (get("hour") * 3600 + get("minute") * 60 + get("second")) * 1000;
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Los_Angeles",
+    hour12: false,
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).formatToParts(new Date(now));
+  const get = (t: string) =>
+    Number(parts.find((p) => p.type === t)?.value ?? 0) % 24;
+  const elapsed =
+    (get("hour") * 3600 + get("minute") * 60 + get("second")) * 1000;
   return Math.max(60_000, 86_400_000 - elapsed);
 }
 
 /** How long to leave a model alone after an error, or 0 to keep trying it. */
-export function coolDownFor(error: string, now = Date.now()): { ms: number; why: "day" | "minute" | "busy" } | null {
-  const m = /(?:retry|try again) in (?:(\d+)h)?(?:(\d+)m)?([\d.]+)s/i.exec(error) ?? /"retryDelay":\s*"()()([\d.]+)s"/i.exec(error);
-  const retryMs = m ? ((Number(m[1] || 0) * 60 + Number(m[2] || 0)) * 60 + Number(m[3])) * 1000 : null;
+export function coolDownFor(
+  error: string,
+  now = Date.now(),
+): { ms: number; why: "day" | "minute" | "busy" } | null {
+  const m =
+    /(?:retry|try again) in (?:(\d+)h)?(?:(\d+)m)?([\d.]+)s/i.exec(error) ??
+    /"retryDelay":\s*"()()([\d.]+)s"/i.exec(error);
+  const retryMs = m
+    ? ((Number(m[1] || 0) * 60 + Number(m[2] || 0)) * 60 + Number(m[3])) * 1000
+    : null;
   if (QUOTA.test(error)) {
     // Gemini names its daily quota "...PerDay..." and resets it at midnight Pacific time.
-    if (/PerDay/.test(error)) return { ms: msToPacificMidnight(now), why: "day" };
+    if (/PerDay/.test(error))
+      return { ms: msToPacificMidnight(now), why: "day" };
     // OpenRouter's free-model allowance ("free-models-per-day") resets at midnight UTC.
-    if (/free-models-per-day/i.test(error)) return { ms: Math.max(60_000, 86_400_000 - (now % 86_400_000)), why: "day" };
+    if (/free-models-per-day/i.test(error))
+      return {
+        ms: Math.max(60_000, 86_400_000 - (now % 86_400_000)),
+        why: "day",
+      };
     const daily = /per[ -]day|daily|\bRPD\b|\bTPD\b/i.test(error);
-    if (daily) return { ms: Math.max(60_000, retryMs ?? msToPacificMidnight(now)), why: "day" };
-    return { ms: Math.min(5 * 60_000, Math.max(10_000, retryMs ?? 60_000)), why: "minute" };
+    if (daily)
+      return {
+        ms: Math.max(60_000, retryMs ?? msToPacificMidnight(now)),
+        why: "day",
+      };
+    return {
+      ms: Math.min(5 * 60_000, Math.max(10_000, retryMs ?? 60_000)),
+      why: "minute",
+    };
   }
-  if (/\b503\b|UNAVAILABLE|high demand|overloaded/i.test(error)) return { ms: 20_000, why: "busy" };
+  if (/\b503\b|UNAVAILABLE|high demand|overloaded/i.test(error))
+    return { ms: 20_000, why: "busy" };
   return null;
 }
 
@@ -142,8 +208,16 @@ export function resetCoolDowns() {
 }
 
 /** Models that are cooling down right now, with the reason (for the setup check). */
-export function coolingModels(now = Date.now()): { model: string; seconds: number; why: string }[] {
-  return [...coolUntil.entries()].filter(([, v]) => v.until > now).map(([model, v]) => ({ model, seconds: Math.round((v.until - now) / 1000), why: v.why }));
+export function coolingModels(
+  now = Date.now(),
+): { model: string; seconds: number; why: string }[] {
+  return [...coolUntil.entries()]
+    .filter(([, v]) => v.until > now)
+    .map(([model, v]) => ({
+      model,
+      seconds: Math.round((v.until - now) / 1000),
+      why: v.why,
+    }));
 }
 
 const WHY: Record<"day" | "minute" | "busy", string> = {
@@ -162,12 +236,20 @@ export interface FallbackConfig {
   name: string;
 }
 
-const PROVIDERS: Record<string, { baseUrl: string; models: string; name: string }> = {
-  groq: { baseUrl: "https://api.groq.com/openai/v1", models: "openai/gpt-oss-120b,openai/gpt-oss-20b,qwen/qwen3.8-27b", name: "Groq" },
+const PROVIDERS: Record<
+  string,
+  { baseUrl: string; models: string; name: string }
+> = {
+  groq: {
+    baseUrl: "https://api.groq.com/openai/v1",
+    models: "openai/gpt-oss-120b,openai/gpt-oss-20b,qwen/qwen3.8-27b",
+    name: "Groq",
+  },
   // Small, fast free models with structured output first; "openrouter/free" (picks any free model) last.
   openrouter: {
     baseUrl: "https://openrouter.ai/api/v1",
-    models: "google/gemma-4-26b-a4b-it:free,nvidia/nemotron-3.5-lightning:free,openrouter/free",
+    models:
+      "google/gemma-4-26b-a4b-it:free,nvidia/nemotron-3.5-lightning:free,openrouter/free",
     name: "OpenRouter",
   },
 };
@@ -176,13 +258,25 @@ const PROVIDERS: Record<string, { baseUrl: string; models: string; name: string 
  * Read the second provider from the environment. FALLBACK_API_KEY alone is enough:
  * keys starting "sk-or-" are OpenRouter, others are Groq unless FALLBACK_BASE_URL says otherwise.
  */
-export function fallbackConfig(env: Record<string, string | undefined> = process.env): FallbackConfig | null {
+export function fallbackConfig(
+  env: Record<string, string | undefined> = process.env,
+): FallbackConfig | null {
   const apiKey = env.FALLBACK_API_KEY?.trim();
   if (!apiKey) return null;
-  const preset = apiKey.startsWith("sk-or-") ? PROVIDERS.openrouter : PROVIDERS.groq;
-  const baseUrl = (env.FALLBACK_BASE_URL?.trim() || preset.baseUrl).replace(/\/+$/, "");
+  const preset = apiKey.startsWith("sk-or-")
+    ? PROVIDERS.openrouter
+    : PROVIDERS.groq;
+  const baseUrl = (env.FALLBACK_BASE_URL?.trim() || preset.baseUrl).replace(
+    /\/+$/,
+    "",
+  );
   const sameHost = baseUrl === preset.baseUrl;
-  const models = (env.FALLBACK_MODELS?.trim() || (sameHost ? preset.models : "")).split(",").map((m) => m.trim()).filter(Boolean);
+  const models = (
+    env.FALLBACK_MODELS?.trim() || (sameHost ? preset.models : "")
+  )
+    .split(",")
+    .map((m) => m.trim())
+    .filter(Boolean);
   if (!models.length) return null;
   const host = (() => {
     try {
@@ -193,7 +287,13 @@ export function fallbackConfig(env: Record<string, string | undefined> = process
   })();
   const name =
     env.FALLBACK_NAME?.trim() ||
-    (host.includes("groq") ? "Groq" : host.includes("openrouter") ? "OpenRouter" : host.includes("mistral") ? "Mistral" : host || "fallback");
+    (host.includes("groq")
+      ? "Groq"
+      : host.includes("openrouter")
+        ? "OpenRouter"
+        : host.includes("mistral")
+          ? "Mistral"
+          : host || "fallback");
   return { apiKey, baseUrl, models, name };
 }
 
@@ -204,7 +304,12 @@ function strictSchema(node: unknown): unknown {
   const o = { ...(node as Record<string, unknown>) };
   delete o.description;
   if (o.type === "object" && o.properties) {
-    o.properties = Object.fromEntries(Object.entries(o.properties as Record<string, unknown>).map(([k, v]) => [k, strictSchema(v)]));
+    o.properties = Object.fromEntries(
+      Object.entries(o.properties as Record<string, unknown>).map(([k, v]) => [
+        k,
+        strictSchema(v),
+      ]),
+    );
     o.required = Object.keys(o.properties as object);
     o.additionalProperties = false;
   }
@@ -220,10 +325,17 @@ export function unfence(s: string): string {
   return m ? m[1] : t;
 }
 
-const UNSUPPORTED_FORMAT = /response_format|json_schema|structured output|not support.*(?:schema|format)|unsupported.*(?:schema|format)/i;
+const UNSUPPORTED_FORMAT =
+  /response_format|json_schema|structured output|not support.*(?:schema|format)|unsupported.*(?:schema|format)/i;
 
 /** One call to an OpenAI-compatible chat completions endpoint. Strict JSON schema first; plain JSON mode if the model does not support it. */
-async function callCompatible(cfg: FallbackConfig, model: string, system: string, user: string, timeoutMs: number): Promise<{ content: string; model: string }> {
+async function callCompatible(
+  cfg: FallbackConfig,
+  model: string,
+  system: string,
+  user: string,
+  timeoutMs: number,
+): Promise<{ content: string; model: string }> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   const openrouter = cfg.baseUrl.includes("openrouter.ai");
@@ -234,27 +346,54 @@ async function callCompatible(cfg: FallbackConfig, model: string, system: string
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${cfg.apiKey}`,
-        ...(openrouter ? { "HTTP-Referer": "https://briefready-nine-wheat.vercel.app", "X-Title": "BriefReady" } : {}),
+        ...(openrouter
+          ? {
+              "HTTP-Referer": "https://briefready-nine-wheat.vercel.app",
+              "X-Title": "BriefReady",
+            }
+          : {}),
       },
       body: JSON.stringify({
         // OpenRouter takes a list and moves to the next model itself when one is rate limited or down.
-        ...(openrouter && model.includes(",") ? { models: model.split(",") } : { model }),
+        ...(openrouter && model.includes(",")
+          ? { models: model.split(",") }
+          : { model }),
         messages: [
-          { role: "system", content: schemaMode ? system : `${system}\n\nAnswer with one JSON object only, matching this JSON schema:\n${JSON.stringify(STRICT_SCHEMA)}` },
+          {
+            role: "system",
+            content: schemaMode
+              ? system
+              : `${system}\n\nAnswer with one JSON object only, matching this JSON schema:\n${JSON.stringify(STRICT_SCHEMA)}`,
+          },
           { role: "user", content: user },
         ],
         temperature: 0.2,
         max_tokens: 4096,
-        response_format: schemaMode ? { type: "json_schema", json_schema: { name: "requirements", strict: true, schema: STRICT_SCHEMA } } : { type: "json_object" },
+        response_format: schemaMode
+          ? {
+              type: "json_schema",
+              json_schema: {
+                name: "requirements",
+                strict: true,
+                schema: STRICT_SCHEMA,
+              },
+            }
+          : { type: "json_object" },
         // GPT-OSS models reason before answering; low effort keeps a review fast, and the reasoning text is not needed.
-        ...(/gpt-oss/i.test(model) && !openrouter ? { reasoning_effort: "low", include_reasoning: false } : {}),
+        ...(/gpt-oss/i.test(model) && !openrouter
+          ? { reasoning_effort: "low", include_reasoning: false }
+          : {}),
         // OpenRouter's common reasoning switch: think briefly and do not send the thinking back.
         ...(openrouter ? { reasoning: { effort: "low", exclude: true } } : {}),
       }),
     });
     const body = await res.text();
     if (!res.ok) throw new Error(`${res.status} ${body.slice(0, 400)}`);
-    const data = JSON.parse(body) as { model?: string; choices?: { message?: { content?: string | null } }[]; error?: { message?: string } };
+    const data = JSON.parse(body) as {
+      model?: string;
+      choices?: { message?: { content?: string | null } }[];
+      error?: { message?: string };
+    };
     if (data.error?.message) throw new Error(data.error.message);
     const content = data.choices?.[0]?.message?.content;
     if (!content) throw new Error("empty answer");
@@ -264,11 +403,18 @@ async function callCompatible(cfg: FallbackConfig, model: string, system: string
     try {
       return await send(true);
     } catch (e) {
-      if (e instanceof Error && e.name !== "AbortError" && /^400\b/.test(e.message) && UNSUPPORTED_FORMAT.test(e.message)) return await send(false);
+      if (
+        e instanceof Error &&
+        e.name !== "AbortError" &&
+        /^400\b/.test(e.message) &&
+        UNSUPPORTED_FORMAT.test(e.message)
+      )
+        return await send(false);
       throw e;
     }
   } catch (e) {
-    if (e instanceof Error && e.name === "AbortError") throw new Error(`timed out after ${timeoutMs / 1000}s`);
+    if (e instanceof Error && e.name === "AbortError")
+      throw new Error(`timed out after ${timeoutMs / 1000}s`);
     throw e;
   } finally {
     clearTimeout(timer);
@@ -300,11 +446,26 @@ export async function extractWithModel(opts: {
   const ai = opts.apiKey ? new GoogleGenAI({ apiKey: opts.apiKey }) : null;
   const primary = opts.model || DEFAULT_MODEL;
   const steps: Step[] = [
-    ...(ai ? [primary, ...FALLBACK_MODELS.filter((m) => m !== primary)].map((m): Step => ({ provider: "gemini", model: m, label: m })) : []),
+    ...(ai
+      ? [primary, ...FALLBACK_MODELS.filter((m) => m !== primary)].map(
+          (m): Step => ({ provider: "gemini", model: m, label: m }),
+        )
+      : []),
     ...(opts.fallback
-      ? opts.fallback.baseUrl.includes("openrouter.ai") && opts.fallback.models.length > 1
-        ? [{ provider: "compat" as const, model: opts.fallback.models.slice(0, 3).join(","), label: `${opts.fallback.name} free models` }]
-        : opts.fallback.models.map((m): Step => ({ provider: "compat", model: m, label: `${m} via ${opts.fallback!.name}` }))
+      ? opts.fallback.baseUrl.includes("openrouter.ai") &&
+        opts.fallback.models.length > 1
+        ? [
+            {
+              provider: "compat" as const,
+              model: opts.fallback.models.slice(0, 3).join(","),
+              label: `${opts.fallback.name} free models`,
+            },
+          ]
+        : opts.fallback.models.map((m): Step => ({
+            provider: "compat",
+            model: m,
+            label: `${m} via ${opts.fallback!.name}`,
+          }))
       : []),
   ];
   if (!steps.length) throw new ModelError("no model configured");
@@ -328,16 +489,26 @@ export async function extractWithModel(opts: {
     let useThinking = true;
     for (let attempt = 1; attempt <= 2; attempt++) {
       const left = deadline - Date.now();
-      if (left < 3_000) throw new ModelError(errors.concat("out of time").join(" | "));
+      if (left < 3_000)
+        throw new ModelError(errors.concat("out of time").join(" | "));
       attempts++;
-      opts.onAttempt?.(label, attempt === 1 ? `Asking ${label}` : `Asking ${label} again (the first answer was not valid)`);
+      opts.onAttempt?.(
+        label,
+        attempt === 1
+          ? `Asking ${label}`
+          : `Asking ${label} again (the first answer was not valid)`,
+      );
       try {
-        const contents = lastError && !BUSY.test(lastError)
-          ? `${user}\n\nYour previous answer was invalid (${lastError}). Return valid JSON that follows the schema.`
-          : user;
+        const contents =
+          lastError && !BUSY.test(lastError)
+            ? `${user}\n\nYour previous answer was invalid (${lastError}). Return valid JSON that follows the schema.`
+            : user;
         // Free models on the second provider can queue; they get a little longer.
         // Free models on the second provider can queue; they get longer (OpenRouter tries its list within one call).
-        const timeout = Math.min(opts.timeoutMs ?? (step.provider === "compat" ? 38_000 : 20_000), left);
+        const timeout = Math.min(
+          opts.timeoutMs ?? (step.provider === "compat" ? 38_000 : 20_000),
+          left,
+        );
         let raw: string;
         let answeredBy = label;
         if (step.provider === "gemini") {
@@ -350,38 +521,72 @@ export async function extractWithModel(opts: {
               responseJsonSchema: JSON_SCHEMA,
               maxOutputTokens: 8192,
               // Low thinking keeps a review fast. Dropped if a model does not accept it.
-              ...(useThinking ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
+              ...(useThinking
+                ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+                : {}),
             },
           });
           raw = (await withTimeout(call, timeout)).text ?? "";
         } else {
-          const r = await callCompatible(opts.fallback!, model, SYSTEM_PROMPT, contents, timeout);
+          const r = await callCompatible(
+            opts.fallback!,
+            model,
+            SYSTEM_PROMPT,
+            contents,
+            timeout,
+          );
           raw = r.content;
-          if (r.model !== model) answeredBy = `${r.model} via ${opts.fallback!.name}`;
+          if (r.model !== model)
+            answeredBy = `${r.model} via ${opts.fallback!.name}`;
         }
         const parsed = ModelOutput.safeParse(JSON.parse(raw));
-        if (parsed.success) return { output: parsed.data, model: answeredBy, attempts };
-        lastError = parsed.error.issues.slice(0, 3).map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
+        if (parsed.success)
+          return { output: parsed.data, model: answeredBy, attempts };
+        lastError = parsed.error.issues
+          .slice(0, 3)
+          .map((i) => `${i.path.join(".")}: ${i.message}`)
+          .join("; ");
       } catch (e) {
-        lastError = e instanceof Error ? e.message.slice(0, 400) : "unknown error";
+        lastError =
+          e instanceof Error ? e.message.slice(0, 400) : "unknown error";
       }
       errors.push(`${label} #${attempt}: ${lastError}`);
       console.error(`[model] ${label} attempt ${attempt} failed:`, lastError);
       // A bad key, or an account setting that blocks these models (OpenRouter's data policy): not worth retrying now.
-      if (FATAL.test(lastError) || /\b401\b|invalid api key|invalid_api_key|data policy|No endpoints found/i.test(lastError)) {
+      if (
+        FATAL.test(lastError) ||
+        /\b401\b|invalid api key|invalid_api_key|data policy|No endpoints found/i.test(
+          lastError,
+        )
+      ) {
         // A bad key for this provider: leave its models alone for a while and try the other provider.
-        for (const s of steps) if (s.provider === step.provider) coolUntil.set(s.label, { until: Date.now() + 10 * 60_000, why: "busy" });
+        for (const s of steps)
+          if (s.provider === step.provider)
+            coolUntil.set(s.label, {
+              until: Date.now() + 10 * 60_000,
+              why: "busy",
+            });
         break;
       }
       const cd = coolDownFor(lastError);
       if (cd) coolUntil.set(label, { until: Date.now() + cd.ms, why: cd.why });
       if (BUSY.test(lastError)) {
-        opts.onAttempt?.(label, cd?.why === "day" ? `${label}: ${WHY.day}, trying the next model` : `${label} is busy, trying the next model`);
+        opts.onAttempt?.(
+          label,
+          cd?.why === "day"
+            ? `${label}: ${WHY.day}, trying the next model`
+            : `${label} is busy, trying the next model`,
+        );
         await new Promise((r) => setTimeout(r, 300));
         break; // try the next model
       }
       if (/thinking/i.test(lastError)) useThinking = false;
-      if (/not found|NOT_FOUND|not supported|model_not_found|does not exist|decommissioned/i.test(lastError)) break;
+      if (
+        /not found|NOT_FOUND|not supported|model_not_found|does not exist|decommissioned/i.test(
+          lastError,
+        )
+      )
+        break;
     }
   }
   throw new ModelError(errors.join(" | "));
@@ -389,7 +594,10 @@ export async function extractWithModel(opts: {
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return new Promise((resolve, reject) => {
-    const t = setTimeout(() => reject(new Error(`timed out after ${ms / 1000}s`)), ms);
+    const t = setTimeout(
+      () => reject(new Error(`timed out after ${ms / 1000}s`)),
+      ms,
+    );
     p.then(
       (v) => {
         clearTimeout(t);

@@ -54,6 +54,8 @@ with sync_playwright() as p:
         audit(pg, f"hindi-review-{theme}", out)
         pg.goto(BASE + "/evaluation"); pg.wait_for_timeout(800)
         audit(pg, f"evaluation-{theme}", out)
+        pg.goto(BASE + "/status"); pg.wait_for_timeout(800)
+        audit(pg, f"status-{theme}", out)
         ctx.close()
     b.close()
     total = sum(len(v) for v in out.values())

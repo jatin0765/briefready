@@ -265,6 +265,9 @@ export function PasteScreen({
             <a href={`${REPO_URL}/blob/main/docs/EVALUATION.md`} target="_blank" rel="noreferrer" className="text-[14px] font-medium text-ink-2 underline decoration-rule underline-offset-4 hover:text-ink">
               {t("readNotes")}
             </a>
+            <a href="/status" className="text-[14px] font-medium text-ink-2 underline decoration-rule underline-offset-4 hover:text-ink">
+              {t("seeStatus")}
+            </a>
           </div>
         </div>
       </section>

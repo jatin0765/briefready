@@ -438,6 +438,7 @@ Never commit a key. `.env*` files are git-ignored; on Vercel the key is an envir
 - A damaged or outdated saved review is checked before it is restored and dropped if invalid; error screens offer to clear it.
 - To save the free model quota, a model result for the exact same text is kept in server memory for up to 6 hours and reused.
 - The Gemini key lives only in Vercel environment variables. The setup check never returns it.
+- **Service status** at [`/status`](https://briefready-nine-wheat.vercel.app/status) (JSON: `GET /api/analyze`) shows which AI path answered recent reviews, median and 90th-percentile review time per path, how many AI proposals the quote check removed, fallbacks to the rule check, held AI-instruction lines, and models cooling down. Only counts and times are kept, in the memory of the server instance; no request text and no key names or values. Counts restart with the instance and differ per instance.
 - The demo runs on Gemini's free tier, where Google may use content to improve its products. For real client data, a paid key should be used.
 
 ## Limitations
@@ -449,6 +450,7 @@ Never commit a key. `.env*` files are git-ignored; on Vercel the key is an envir
 - The prompt-injection guard is pattern based: it catches common phrasings, not every possible one. The main protection is that the model cannot set a status.
 - On the free tier, busy models can push a review to the rule check, which is less flexible with unusual wording.
 - The evaluation is small and self-labelled.
+- Service status counts live in memory per server instance, so they reset on a restart and are not a long-term history.
 
 ## Roadmap
 

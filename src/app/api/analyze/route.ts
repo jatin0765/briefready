@@ -1,5 +1,7 @@
+import { recordReview, snapshot } from "@/lib/metrics";
+import type { Analysis } from "@/lib/types";
 import { analyze, MAX_CHARS } from "@/lib/analyze";
-import { fallbackConfig } from "@/lib/model";
+import { coolingModels, DEFAULT_MODEL, FALLBACK_MODELS, fallbackConfig } from "@/lib/model";
 import type { Progress } from "@/lib/types";
 
 export const maxDuration = 60;
@@ -46,9 +48,12 @@ export async function POST(request: Request) {
   const stream = (request.headers.get("accept") ?? "").includes("application/x-ndjson");
 
   const run = async (onProgress?: (p: Progress) => void) => {
+    const t0 = Date.now();
+    const aiConfigured = Boolean(process.env.GEMINI_API_KEY) || Boolean(fallbackConfig());
     const hit = cache.get(key);
     if (hit && Date.now() - hit.at < CACHE_MS) {
       onProgress?.({ step: "model", state: "done", detail: "Same text was reviewed recently: reusing the AI result" });
+      recordReview(hit.body as Analysis, { reused: true, ms: Date.now() - t0, aiConfigured });
       return hit.body;
     }
     const analysis = await analyze(text, {
@@ -60,6 +65,8 @@ export async function POST(request: Request) {
     });
     const { modelError: _omit, ...publicAnalysis } = analysis;
     void _omit;
+    // Counts and timings only (no text), for the /status page.
+    recordReview(analysis, { reused: false, ms: Date.now() - t0, aiConfigured });
     // Reuse a model result for the same text (sample buttons, repeat clicks) to save the model quota.
     // Kept in memory on this server instance only; nothing is written to disk.
     if (analysis.mode === "model") {
@@ -90,4 +97,24 @@ export async function POST(request: Request) {
   return new Response(out, {
     headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no" },
   });
+}
+
+/**
+ * Service status (GET): counts and timings of recent reviews and the model chain's state, served by the
+ * same function that runs the reviews, so it sees the same memory. No request text is kept or returned.
+ */
+export async function GET() {
+  const fb = fallbackConfig();
+  const primary = process.env.GEMINI_MODEL || DEFAULT_MODEL;
+  return Response.json(
+    {
+      ...snapshot(),
+      models: {
+        gemini: Boolean(process.env.GEMINI_API_KEY) ? [primary, ...FALLBACK_MODELS.filter((m) => m !== primary)] : [],
+        second: fb ? (fb.baseUrl.includes("openrouter.ai") && fb.models.length > 1 ? `${fb.name} free models` : `${fb.models[0]} via ${fb.name}`) : null,
+        coolingDown: coolingModels(),
+      },
+    },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }

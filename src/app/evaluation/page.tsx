@@ -118,7 +118,10 @@ export default async function EvaluationPage() {
             <Wordmark />
           </Link>
           <span className="hidden text-[14px] text-ink-3 sm:inline">Evaluation</span>
-          <Link href="/" className="ml-auto inline-flex h-10 items-center rounded-[10px] bg-ink px-4 text-[14px] font-semibold text-on-ink hover:bg-ink/90">
+          <Link href="/status" className="ml-auto hidden text-[14px] font-medium text-ink-2 hover:text-ink sm:inline">
+            Service status
+          </Link>
+          <Link href="/" className=" inline-flex h-10 items-center rounded-[10px] bg-ink px-4 text-[14px] font-semibold text-on-ink hover:bg-ink/90">
             Open the app
           </Link>
         </div>
