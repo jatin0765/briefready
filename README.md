@@ -243,8 +243,8 @@ Website decisions:
 | Motion (for React) | 15.0.2 | Springs, layout animations, 3D scene, tile flips |
 | Zod | 4.6.7 | Validates every model response |
 | chrono-node | 2.10.3 | Date parsing (keeps whether a year was stated) |
-| Vitest | 5.1.2 | 181 tests in 15 files: engine, both evaluations, prompt injection, manual add and explanations, model cool-down, second provider, seeded fuzz tests, and in Round 3 reply reconciliation, project types, Hindi and Hinglish, Unicode and odd input |
-| axe-core | 4.14.1 | Accessibility audit (WCAG 2.1 A and AA) of 16 screens, light and dark |
+| Vitest | 5.1.2 | 191 tests in 18 files: engine, all three evaluations, prompt injection, manual add and explanations, model cool-down, second provider, seeded fuzz tests, and in Round 3 reply reconciliation, project types, Hindi and Hinglish, Unicode and odd input, the AI path with fixed model answers, service status and the message to the client |
+| axe-core | 4.14.1 | Accessibility audit (WCAG 2.1 A and AA) of 20 screens, light and dark |
 | GitHub Actions | | CI: type check, lint, tests and a production build on every push |
 | Fontsource: Newsreader, Hanken Grotesk, Noto Sans Devanagari | 5.3 | Self-hosted fonts, including Hindi |
 | Vercel | Hobby | Hosting and deployment from GitHub |
@@ -276,10 +276,10 @@ Ten requests (bakery, one-liner, Hinglish, chat, clinic, photographer, coaching,
 
 | What | How | Result |
 | --- | --- | --- |
-| Unit and integration tests | `npm test` (Vitest), run by CI on every push | 181 passing in 15 files |
+| Unit and integration tests | `npm test` (Vitest), run by CI on every push | 191 passing in 18 files |
 | Seeded fuzz tests | Random requests mixing English, Hindi, Hinglish, emoji, ₹ amounts, curly quotes and zero-width characters: quotes must be found with exact offsets, invented words never match, added numbers always fail, the whole pipeline never throws | Found and fixed 4 real bugs: emoji shifted highlight offsets; "January 1.5L" read as 1 January; "January 2027" written as 1 January 2027; "20 January 20" read as the year 2020 |
 | Prompt injection | 8 English and Hinglish attack lines must be caught; samples and the 10 evaluation cases must raise no false alarm; a model that obeys the attack still cannot confirm anything | Passing |
-| Accessibility | `npm run a11y` (axe-core, WCAG 2.1 A and AA) on home, review, add dialog, brief, reply panel, online-store review, Hindi review and evaluation, light and dark | 0 violations (Round 3 fixed one dark-mode contrast issue in the reply panel) |
+| Accessibility | `npm run a11y` (axe-core, WCAG 2.1 A and AA) on home, review, add dialog, brief, reply panel, online-store review and brief, Hindi review, evaluation and service status, light and dark (20 screens) | 0 violations (Round 3 fixed one dark-mode contrast issue in the reply panel) |
 | Evaluation regression | The 10 English, 10 Hinglish/Hindi and 20 held-out labelled cases with the rule check | 50 of 50, 48 of 50 and 98 of 100 (first held-out run: 87 of 100); 0, 0 and 1 false Confirmed (the store case, by design) |
 | Reply reconciliation | The bakery reply mapped answer by answer; contradictions in budget, page count, date and payment; accept, don't use, undo; a reply that answers nothing; a reply that is only "Thanks!"; a requirement added by hand from the reply | 16 tests |
 | Project types | Detection (including "WhatsApp", "approve" and "web app" not taken as apps), app/store/landing decisions, mixed requests, "cash on delivery" is payment not shipping, out-of-scope requests, website path unchanged | 18 tests |
@@ -424,7 +424,7 @@ cd briefready
 npm install
 cp .env.example .env.local   # add GEMINI_API_KEY (optional)
 npm run dev                  # http://localhost:3000
-npm test                     # 181 tests
+npm test                     # 191 tests
 npm run typecheck && npm run lint
 npm run a11y                 # needs the app running on port 3100 and Python Playwright
 ```
@@ -461,7 +461,7 @@ Never commit a key. `.env*` files are git-ignored; on Vercel the key is an envir
 
 ## Limitations
 
-- Hindi and Hinglish are read through a word list, not a language model of its own: a Hindi word that is not in the list does not help confirm anything (safe, but it can leave a decision Unclear). Requirement statements written by the rule templates stay in English.
+- Hindi and Hinglish are read through a word list, not a language model of its own: a Hindi word that is not in the list does not help confirm anything (safe, but it can leave a decision Unclear). For Hinglish and Hindi requests, statements for budget, deadline, pages, devices, languages, payment, design and platforms are shown in the client's language; other statements stay in English.
 - In the rule check, one clause that asks for two things, rules out a third and says "maybe later" is marked Unclear rather than split (the two misses in the Hinglish set).
 - Project types are chosen from keywords; an unusual way of naming an app or a store falls back to the website checklist, and the user cannot switch the type by hand yet.
 - The reply panel compares the request with the latest reply; a second reply replaces the first rather than stacking.

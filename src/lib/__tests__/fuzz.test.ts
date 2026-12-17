@@ -122,7 +122,8 @@ test("an amount after a month is not read as a day", async () => {
   // A two-digit year is not taken as stated (it was read as 2020).
   expect(findDates("Launch 20 January 20", new Date("2026-12-10"))[0]?.hasYear ?? false).toBe(false);
   // Relative deadlines carry their year.
-  expect(findDates("Deadline is next week", new Date("2026-12-10"))[0].hasYear).toBe(true);
+  // "next week" names a week, not a day: no date, so the vague word is asked about.
+  expect(findDates("Deadline is next week", new Date("2026-12-10"))).toEqual([]);
   expect(findDates("We need it by tomorrow", new Date("2026-12-10"))[0].hasYear).toBe(true);
 });
 

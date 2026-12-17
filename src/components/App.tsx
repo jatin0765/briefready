@@ -669,7 +669,7 @@ function AppInner() {
                     </div>
 
                     <div id="workspace" className="mt-5 grid scroll-mt-20 gap-6 lg:mt-6 lg:grid-cols-12 lg:items-start">
-                      <div className={`flex flex-col gap-6 lg:sticky lg:top-[84px] lg:col-span-6 ${tab === "requirements" ? "hidden lg:flex" : ""}`}>
+                      <div className={`flex min-w-0 flex-col gap-6 lg:sticky lg:top-[84px] lg:col-span-6 ${tab === "requirements" ? "hidden lg:flex" : ""}`}>
                         <div className={tab === "questions" ? "hidden lg:block" : ""}>
                           <RequestPane
                             analysis={analysis}
@@ -695,7 +695,7 @@ function AppInner() {
                           <QuestionsPreview review={review} onOpen={() => setStage("brief")} />
                         </div>
                       </div>
-                      <div className={`lg:col-span-6 ${tab === "requirements" ? "" : "hidden lg:block"}`}>
+                      <div className={`min-w-0 lg:col-span-6 ${tab === "requirements" ? "" : "hidden lg:block"}`}>
                         <RequirementsPane
                           review={review}
                           mode={analysis.mode}

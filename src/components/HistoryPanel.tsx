@@ -24,9 +24,9 @@ export function HistoryPanel({ history }: { history: HistoryEntry[] }) {
   return (
     <section id="history" className="paper mt-6 scroll-mt-24" aria-label={t("historyTitle")}>
       <details className="group" open={history.length > 0 && history.length <= 8}>
-        <summary className="flex cursor-pointer items-baseline gap-3 px-5 py-3.5 select-none">
-          <span className="text-[14.5px] font-semibold text-ink">{t("historyTitle")}</span>
-          <span className="text-[13px] text-ink-3">
+        <summary className="flex cursor-pointer flex-wrap items-baseline gap-x-3 gap-y-0.5 px-5 py-3.5 select-none">
+          <span className="shrink-0 text-[14.5px] font-semibold text-ink">{t("historyTitle")}</span>
+          <span className="order-last basis-full text-[13px] text-ink-3 sm:order-none sm:basis-auto">
             {history.length === 0 ? t("historyEmpty") : `${history.length} ${t("historyCount")}`}
           </span>
           <span aria-hidden className="ml-auto text-ink-3 transition-transform group-open:rotate-180">⌄</span>

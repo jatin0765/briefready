@@ -65,6 +65,13 @@ Devanagari vowel signs and the virama are combining marks, not letters, so word-
 - The message to the client now names out-of-scope work ("not part of this quote, we can quote it separately"), with a tick box; greeting and sign-off follow the question language (Hindi questions had an English greeting).
 - Phones: "Accept all answers" is a full-width button under the reply panel title. Approval of each answer stays (4 of 5 testers wanted it).
 
+### 17 December, evening: end-to-end audit
+Every sample run in the English and Hindi interface, on desktop and a 390 px phone, with page errors, console errors, horizontal overflow and untranslated text recorded; the API run with bad input; a clean clone built and tested. Found and fixed:
+- "Deadline is next week" was turned into a date seven days ahead and confirmed the deadline, while the same words were underlined as vague. "Next week" now stays a vague word and the deadline is asked about (test added; all three evaluation sets unchanged).
+- On a phone, the Tricky request overflowed the screen by 6 px (the highlight legend in a grid column that could not shrink).
+- In the Hindi interface, the AI-instruction line, the "Conflict" tag, the "Client reply" divider and the vague-word tooltip were still in English. A new test checks that every engine message for every sample and evaluation request has a Hindi version.
+- The history header squeezed into three lines on phones; the root layout no longer depends on a generated type, so `tsc` works on a fresh clone.
+
 ### Carried into Round 3 from the Round 2 PDF (page 11, "Also carried into Round 3")
 - **Edit history (done):** every change to a review is kept with its time in "History of changes": wording edits, removals and restores, confirmations, "not needed" and taking it back, requirements added from the client's words, and reply decisions. Kept across reloads; Hindi lines.
 - **Held-out evaluation (done in part):** 20 new requests labelled and committed before the first run (`f74777a`). First run 87/100 with 2 false Confirmed and 2 invented numbers; causes fixed with tests; now 98/100. Not done: a second labeller and run-to-run agreement with the AI (needs a second person and a paid key).

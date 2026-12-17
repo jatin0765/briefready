@@ -256,7 +256,7 @@ function SlotBlock({ slot, vague, activeSlot, props, qlang }: { slot: SlotState;
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1">
         <h4 className="text-[14px] font-semibold text-ink">{slotLabel(slot.id)}</h4>
         {slot.priority === 1 && <span className="rounded-[5px] bg-slate px-1.5 text-[11px] font-medium text-ink-3">{t("mustHave")}</span>}
-        {slot.tags.includes("conflict") && <Chip tone="rose">Conflict</Chip>}
+        {slot.tags.includes("conflict") && <Chip tone="rose">{t("conflictChip")}</Chip>}
         {slot.status === "na" && slot.naReason && <span className="text-[12.5px] text-ink-3">{slot.naReason}</span>}
         <span className="ml-auto flex items-center">
           {slot.status !== "na" && slot.status !== "confirmed" && (

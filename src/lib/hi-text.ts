@@ -52,6 +52,7 @@ const EXACT: Record<string, string> = {
   "Statement written by a rule template from values in the quote": "कथन कोट के मानों से रूल टेम्पलेट ने लिखा",
   "no AI wording to check": "जाँचने के लिए AI के शब्द नहीं",
   "The line reads like an instruction to an AI": "यह लाइन AI को दिए निर्देश जैसी है",
+  "This line reads like an instruction to an AI, not a requirement. Please confirm with the client": "यह लाइन ज़रूरत नहीं, AI को दिए निर्देश जैसी है। क्लाइंट से पक्का करें",
   "never confirmed automatically": "कभी अपने आप पक्का नहीं होता",
   "Vague wording inside the quote": "कोट में अस्पष्ट शब्द",
   "No vague wording inside the quote": "कोट में कोई अस्पष्ट शब्द नहीं",

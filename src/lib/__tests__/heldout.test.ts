@@ -32,6 +32,12 @@ describe("held-out set: causes of the first-run errors, fixed", () => {
     expect(findDates("Next month tak chahiye", NOW)).toEqual([]);
   });
 
+  it("'Deadline is next week' is asked about, not confirmed as a date the client never wrote", async () => {
+    const { a, st } = await review("We need a website for our coaching centre with a courses page. Budget is ₹40,000. Deadline is next week.");
+    expect(st("deadline").status).toBe("unclear");
+    expect(a.items.some((i) => /December|January/.test(i.statement))).toBe(false);
+  });
+
   it("'the photographer will share photos next week' is not about the deadline", async () => {
     const { a } = await review("We need a website for our restaurant. Our photographer will share photos next week.");
     expect(a.vague.some((v) => v.slot === "deadline")).toBe(false);

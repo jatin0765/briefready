@@ -127,10 +127,10 @@ export function RequestPane({
   refs.current.clear();
 
   return (
-    <section data-tour="request" aria-label="Client request with highlights" className="paper flex min-h-0 flex-col overflow-clip">
+    <section data-tour="request" aria-label={t("requestAria")} className="paper flex min-h-0 flex-col overflow-clip">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-rule-2 px-6 py-3.5">
         <h2 className="text-[14px] font-semibold text-ink">{t("clientRequest")}</h2>
-        <div className="flex items-center gap-3.5 text-[12px] text-ink-2">
+        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[12px] text-ink-2">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-4 rounded-[3px]" style={{ background: "var(--mark-confirmed-strong)" }} /> {t("legendConfirmed")}
           </span>
@@ -199,7 +199,7 @@ export function RequestPane({
                   {parts.map((p, i) =>
                     /^\n*Client reply\n$/.test(p) ? (
                       <span key={i} className="mt-6 mb-1 block border-t border-dashed border-rule pt-3 font-sans text-[12.5px] font-semibold text-ink-3">
-                        Client reply
+                        {t("replyDivider")}
                       </span>
                     ) : (
                       <span key={i}>{p}</span>
@@ -232,7 +232,7 @@ export function RequestPane({
                 tabIndex={0}
                 title={
                   sp.vague.length
-                    ? `“${sp.vague[0].term}” is vague: ${sp.items.length ? "" : "no concrete value given"}`
+                    ? `“${sp.vague[0].term}”: ${t("vagueTip")}`
                     : sp.items.map((i) => i.statement).join(" · ")
                 }
                 onMouseEnter={() => best && onHover(best.id)}

@@ -102,6 +102,8 @@ export function findDates(text: string, ref: Date = new Date()): DateValue[] {
     .filter((r) => !/^(?:today|now|tonight)$/i.test(r.text.trim()))
     // "next month" or "next week" names no day: it is a vague time, not a date (asked about as Unclear).
     .filter((r) => /\d/.test(r.text) || r.start.isCertain("day") || !/\b(?:next|this|coming|following)\b/i.test(r.text))
+    // "next week" names a week, not a day: it stays a vague word (asked about), so it cannot confirm its own deadline.
+    .filter((r) => !/^(?:by |before |within )?(?:the )?(?:next|this|coming|following) (?:week|month|weekend)$/i.test(r.text.trim()))
     // "in 3 weeks" is a duration, kept as said, not turned into a calendar date
     .filter((r) => findDurations(r.text).length === 0)
     // "January 1.5L" or "March 25k": the number is an amount, not a day.
