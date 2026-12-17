@@ -152,6 +152,12 @@ function platformStatement(q: string): string {
 }
 
 /** A second decision settled by the same quote. The statement is the client's own sentence, so it says nothing the quote does not. */
+/** A feature line that only says how customers pay or how orders travel (no cart, search, log-in...). */
+const OTHER_FEATURE_RE = W("cart|checkout|wishlist|search|filter|log ?in|login|sign ?up|account|track|tracking|reviews?|ratings?|whatsapp|chat|form|booking|book|coupon|discount|gift|notification|newsletter|blog|compare|size chart|catalog(?:ue)?");
+function onlyPayOrShip(q: string): boolean {
+  return (PAYMENT_RE.test(q) || SHIP_RE.test(q)) && !OTHER_FEATURE_RE.test(q);
+}
+
 /** "Cash on delivery" names a payment method, not shipping. */
 const noCod = (q: string) => q.replace(/cash on delivery|pay(?:ment)? on delivery/giu, "");
 
@@ -188,6 +194,8 @@ export function retarget(items: Item[], types: ProjectType[] | undefined): Item[
       if (i.slot !== "hosting" && LOGIN_RE.test(q) && i.slot !== "goal") push(copy(i, "accounts", "ac"));
       if (i.slot !== "hosting" && LISTING_RE.test(q)) push(copy(i, "storeListing", "sl"));
       if (i.slot !== "hosting" && BACKEND_RE.test(q) && i.slot !== "goal") push(copy(i, "backend", "be"));
+    } else if (ts.has("store") && i.slot === "features" && onlyPayOrShip(q)) {
+      // "Customers pay by UPI" in an online store is the Payment decision, not a second feature line.
     } else push(i);
     if (ts.has("store")) {
       if (i.values.payment || PAYMENT_RE.test(q)) push(copy(i, "payments", "pm"));

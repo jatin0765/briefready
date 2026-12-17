@@ -25,7 +25,7 @@ export function InfoBadge({ raised }: { raised: boolean }) {
   }, [open]);
 
   return (
-    <div ref={ref} className={`no-print fixed left-4 z-40 transition-[bottom] duration-300 ${raised ? "bottom-[84px]" : "bottom-4"}`}>
+    <div ref={ref} className={`no-print fixed left-4 z-40 transition-[bottom] duration-300 ${raised ? "bottom-[84px] max-lg:hidden" : "bottom-4"}`}>
       <AnimatePresence>
         {open && (
           <motion.div

@@ -138,6 +138,8 @@ const RULES: [RegExp, (...m: string[]) => string][] = [
 export function toHindi(s: string): string {
   if (EXACT[s]) return EXACT[s];
   if (OOS_HI[s]) return OOS_HI[s];
+  // "Logo design, Social media management" in the brief
+  if (s.includes(", ") && s.split(", ").every((p) => OOS_HI[p])) return s.split(", ").map((p) => OOS_HI[p]).join(", ");
   for (const [re, f] of RULES) {
     const m = re.exec(s);
     if (m) return f(...(m as unknown as string[]));

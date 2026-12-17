@@ -109,6 +109,8 @@ function AppInner() {
   const [removedKeys, setRemovedKeys] = useState<string[]>([]);
   const [decisions, setDecisions] = useState<Decisions>({});
   const [history, setHistory] = useState<HistoryEntry[]>([]);
+  // After a reply is reviewed, the page moves to the panel that shows what it settled.
+  const scrollToReply = useRef(false);
   const [offline, setOffline] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
@@ -356,11 +358,24 @@ function AppInner() {
     const base = baseText || text;
     setReply(r);
     setDecisions({});
+    scrollToReply.current = true;
     setHistory((h) => [...h, { at: Date.now(), answerId: "", slot: "goal", action: "reply", note: t("rcNewReply") }]);
     const full = `${base}${REPLY_MARK}${r.trim()}`;
     setText(full);
     void run(full, { keepEdits: true, fromStage: "brief", clientSpeaker: analysis?.clientSpeaker });
   };
+
+  useEffect(() => {
+    if (stage !== "review" || !rec || !scrollToReply.current) return;
+    scrollToReply.current = false;
+    const id = window.setTimeout(() => {
+      const el = document.getElementById("reply-panel");
+      if (!el) return;
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 90, behavior: reduce ? "auto" : "smooth" });
+    }, 350);
+    return () => window.clearTimeout(id);
+  }, [stage, rec]);
 
   // The browser back button moves between the app's screens (brief → review → paste) instead of leaving the app.
   useEffect(() => {
@@ -577,12 +592,20 @@ function AppInner() {
                         <h2 className="text-[14.5px] font-semibold text-ink">{t("oosTitle")}</h2>
                         <p className="mt-0.5 max-w-[75ch] text-[13px] text-ink-2">{t("oosSub")}</p>
                         <ul className="mt-2.5 space-y-2">
-                          {analysis.outOfScope.map((o) => (
-                            <li key={`${o.start}-${o.what}`} className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                              <Chip tone="rose">{tx(o.what)}</Chip>
-                              <span className="font-serif text-[15px] text-ink">“{o.text}”</span>
-                            </li>
-                          ))}
+                          {/* One row per sentence: "design a logo and manage our Instagram" shows both kinds of work once. */}
+                          {[...new Set(analysis.outOfScope.map((o) => o.start))].map((start) => {
+                            const group = analysis.outOfScope!.filter((o) => o.start === start);
+                            return (
+                              <li key={start} className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                                {group.map((o) => (
+                                  <Chip key={o.what} tone="rose">
+                                    {tx(o.what)}
+                                  </Chip>
+                                ))}
+                                <span className="ml-1 font-serif text-[15px] text-ink">“{group[0].text}”</span>
+                              </li>
+                            );
+                          })}
                         </ul>
                       </section>
                     )}

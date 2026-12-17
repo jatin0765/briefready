@@ -31,14 +31,20 @@ export function SlotStrip({
     { p: 3, label: t("groupP3") },
   ];
   let index = 0;
+  // An app or a store has more decisions than a website: then the must-haves get a full row, so no label is cut off.
+  const many = review.slots.length > 12;
   return (
-    <div data-tour="slots" className="grid gap-x-5 gap-y-3 md:grid-cols-[5fr_4fr_3fr]" role="list" aria-label={`${review.slots.length} decisions the quote depends on`}>
+    <div data-tour="slots" className={`grid gap-x-5 gap-y-3 ${many ? "md:grid-cols-2" : "md:grid-cols-[5fr_4fr_3fr]"}`} role="list" aria-label={`${review.slots.length} decisions the quote depends on`}>
       {groups.map((g) => {
         const slots = review.slots.filter((s) => s.priority === g.p);
         return (
-          <div key={g.p} className="min-w-0">
+          <div key={g.p} className={`min-w-0 ${many && g.p === 1 ? "md:col-span-2" : ""}`}>
             <div className="mb-1.5 text-[12px] font-medium text-ink-3">{g.label}</div>
-            <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${slots.length}, minmax(0, 1fr))` }}>
+            {/* On a phone, five or more tiles wrap into rows of three so every label stays readable. */}
+            <div
+              className="grid grid-cols-[repeat(var(--m),minmax(0,1fr))] gap-1.5 md:grid-cols-[repeat(var(--n),minmax(0,1fr))]"
+              style={{ ["--n" as string]: slots.length, ["--m" as string]: slots.length >= 5 ? 3 : slots.length }}
+            >
               {slots.map((s) => {
                 const i = index++;
                 const isActive = active === s.id;

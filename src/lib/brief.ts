@@ -146,7 +146,11 @@ export function composeBrief(items: Item[], vague: VagueHit[], review: Review, r
     questionsHindi: review.questions.map((q) => q.hindi ?? q.hinglish),
     status,
     project: projects.map((p) => PROJECT_LABEL[p]).join(" + "),
-    outOfScope: outOfScope.map((o) => ({ what: o.what, quote: o.text })),
+    // One line per sentence of the client's, with every kind of outside work it asks for.
+    outOfScope: [...new Set(outOfScope.map((o) => o.start))].map((start) => {
+      const g = outOfScope.filter((o) => o.start === start);
+      return { what: g.map((o) => o.what).join(", "), quote: g[0].text };
+    }),
   };
 }
 
