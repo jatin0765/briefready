@@ -435,8 +435,8 @@ interface Step {
  * Structured call validated with Zod. Tries the Gemini models in order, then the fallback provider's models.
  * Each model gets one retry on invalid output; a busy or out-of-quota model is cooled down and skipped.
  */
-/** Gemini alone for this long; then the second provider runs in parallel. */
-const HEDGE_MS = 7_000;
+/** Gemini alone for this long; then the second provider runs in parallel (free tiers queue at peak hours). */
+const HEDGE_MS = 4_000;
 
 export async function extractWithModel(opts: {
   apiKey?: string;
@@ -520,7 +520,7 @@ export async function extractWithModel(opts: {
               : user;
           // Free models on the second provider can queue; they get longer (OpenRouter tries its list within one call).
           const timeout = Math.min(
-            opts.timeoutMs ?? (step.provider === "compat" ? 38_000 : 15_000),
+            opts.timeoutMs ?? (step.provider === "compat" ? 46_000 : 12_000),
             left,
           );
           let raw: string;
