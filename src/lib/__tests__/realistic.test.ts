@@ -274,3 +274,16 @@ test("an amount held because it sits in an AI-instruction line is asked to be co
   expect(budget.reasons).toContain("Amount given, needs your confirmation");
   expect(buildQuestions(r.slots).map((q) => q.text)).toContain("Just to confirm: is the budget ₹5,00,000?");
 });
+
+test("'no online payment, patients pay at the clinic' is not a conflict", async () => {
+  const { SAMPLES } = await import("../samples");
+  const t = SAMPLES.find((s) => s.label === "Hindi request")!.text;
+  const a = await analyze(t, { now: new Date("2026-12-17T10:00:00+05:30") });
+  const extra = { ...a.items[0], id: "x1", slot: "features" as const, statement: "Patients pay at the clinic", quote: "मरीज़ क्लिनिक पर ही पैसे देंगे", polarity: "include" as const, values: { ...a.items[0].values, payment: true, commerce: false } };
+  const r = computeReview([...a.items, extra], a.vague, { na: {} }, a.projects);
+  expect(r.slots.find((s) => s.id === "features")!.tags).not.toContain("conflict");
+  const en = computeReview([...a.items, { ...extra, quote: "Patients will pay at the clinic" }], a.vague, { na: {} }, a.projects);
+  expect(en.slots.find((s) => s.id === "features")!.tags).not.toContain("conflict");
+  const real = computeReview([...a.items, { ...extra, quote: "Patients should pay online by UPI" }], a.vague, { na: {} }, a.projects);
+  expect(real.slots.find((s) => s.id === "features")!.tags).toContain("conflict");
+});

@@ -83,7 +83,10 @@ function conflicts(slot: SlotId, items: Item[]): string | null {
     if (uniq.length > 1) return `Different amounts: ${uniq.map(formatINR).join(" and ")}`;
   }
   if (slot === "features") {
-    const payYes = items.some((i) => i.polarity === "include" && i.values.payment && !i.values.commerce);
+    // "Patients pay at the clinic" is a payment, but not an online one: it agrees with "no online payment".
+    const offline = (q: string) =>
+      /cash|offline|in person|at the (?:clinic|shop|store|venue|counter|gym|centre|center)|(?:clinic|shop|dukaan|dukan|venue|counter) (?:pe|par|me|mein)|पर ही|पर देंगे|पर दे|नकद|कैश/iu.test(q);
+    const payYes = items.some((i) => i.polarity === "include" && i.values.payment && !i.values.commerce && !offline(i.quote));
     const payNo = items.some((i) => i.polarity === "exclude" && i.values.payment);
     if (payYes && payNo) return "Online payment is both asked for and ruled out";
   }
