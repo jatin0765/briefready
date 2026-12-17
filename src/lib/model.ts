@@ -435,6 +435,9 @@ interface Step {
  * Structured call validated with Zod. Tries the Gemini models in order, then the fallback provider's models.
  * Each model gets one retry on invalid output; a busy or out-of-quota model is cooled down and skipped.
  */
+/** Gemini alone for this long; then the second provider runs in parallel. */
+const HEDGE_MS = 7_000;
+
 export async function extractWithModel(opts: {
   apiKey?: string;
   model?: string;
@@ -443,6 +446,8 @@ export async function extractWithModel(opts: {
   clientName: string | null;
   timeoutMs?: number;
   budgetMs?: number;
+  /** How long Gemini has alone before the second provider starts in parallel. */
+  hedgeMs?: number;
   /** Called before each model attempt, and when a model is skipped. */
   onAttempt?: (model: string, note: string) => void;
 }): Promise<{ output: ModelOutput; model: string; attempts: number }> {
@@ -476,131 +481,160 @@ export async function extractWithModel(opts: {
     ? `This is a chat. The client is "${opts.clientName}". Only extract from the client's lines.`
     : "The whole text is from the client.";
   const user = `${who}\n\n${fenceClientText(maskForModel(opts.text))}`;
-  const deadline = Date.now() + (opts.budgetMs ?? 50_000);
-  // Slow Gemini models must not use up the time the second provider needs: keep this much for it.
-  const reserve = steps.some((s) => s.provider === "compat") ? 22_000 : 0;
-
-  const errors: string[] = [];
+  const deadline = Date.now() + (opts.budgetMs ?? 52_000);
   let attempts = 0;
-  for (const step of steps) {
-    const { model, label } = step;
-    const cool = coolUntil.get(label);
-    if (cool && cool.until > Date.now()) {
-      errors.push(`${label}: skipped (${WHY[cool.why]})`);
-      opts.onAttempt?.(label, `${label} skipped: ${WHY[cool.why]}`);
-      continue;
-    }
-    let lastError = "";
-    let useThinking = true;
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      const left = deadline - Date.now();
-      if (left < 3_000)
-        throw new ModelError(errors.concat("out of time").join(" | "));
-      const forGemini = left - reserve;
-      if (step.provider === "gemini" && forGemini < 5_000) {
-        errors.push(`${label}: skipped (time kept for the second provider)`);
-        opts.onAttempt?.(label, `${label} skipped: time kept for the second provider`);
-        break;
+  let done = false;
+
+  /** Try one lane of models in order; the first valid answer wins. */
+  const runLane = async (laneSteps: Step[], errors: string[]) => {
+    for (const step of laneSteps) {
+      if (done) break;
+      const { model, label } = step;
+      const cool = coolUntil.get(label);
+      if (cool && cool.until > Date.now()) {
+        errors.push(`${label}: skipped (${WHY[cool.why]})`);
+        opts.onAttempt?.(label, `${label} skipped: ${WHY[cool.why]}`);
+        continue;
       }
-      attempts++;
-      opts.onAttempt?.(
-        label,
-        attempt === 1
-          ? `Asking ${label}`
-          : `Asking ${label} again (the first answer was not valid)`,
-      );
-      try {
-        const contents =
-          lastError && !BUSY.test(lastError)
-            ? `${user}\n\nYour previous answer was invalid (${lastError}). Return valid JSON that follows the schema.`
-            : user;
-        // Free models on the second provider can queue; they get a little longer.
-        // Free models on the second provider can queue; they get longer (OpenRouter tries its list within one call).
-        const timeout = Math.min(
-          opts.timeoutMs ?? (step.provider === "compat" ? 38_000 : 15_000),
-          step.provider === "gemini" ? forGemini : left,
-        );
-        let raw: string;
-        let answeredBy = label;
-        if (step.provider === "gemini") {
-          const call = ai!.models.generateContent({
-            model,
-            contents,
-            config: {
-              systemInstruction: SYSTEM_PROMPT,
-              responseMimeType: "application/json",
-              responseJsonSchema: JSON_SCHEMA,
-              maxOutputTokens: 8192,
-              // Low thinking keeps a review fast. Dropped if a model does not accept it.
-              ...(useThinking
-                ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
-                : {}),
-            },
-          });
-          raw = (await withTimeout(call, timeout)).text ?? "";
-        } else {
-          const r = await callCompatible(
-            opts.fallback!,
-            model,
-            SYSTEM_PROMPT,
-            contents,
-            timeout,
-          );
-          raw = r.content;
-          if (r.model !== model)
-            answeredBy = `${r.model} via ${opts.fallback!.name}`;
+      let lastError = "";
+      let useThinking = true;
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        const left = deadline - Date.now();
+        if (done) throw new ModelError("another model answered");
+        if (left < 3_000) {
+          errors.push("out of time");
+          throw new ModelError(errors.join(" | "));
         }
-        const parsed = ModelOutput.safeParse(JSON.parse(raw));
-        if (parsed.success)
-          return { output: parsed.data, model: answeredBy, attempts };
-        lastError = parsed.error.issues
-          .slice(0, 3)
-          .map((i) => `${i.path.join(".")}: ${i.message}`)
-          .join("; ");
-      } catch (e) {
-        lastError =
-          e instanceof Error ? e.message.slice(0, 400) : "unknown error";
-      }
-      errors.push(`${label} #${attempt}: ${lastError}`);
-      console.error(`[model] ${label} attempt ${attempt} failed:`, lastError);
-      // A bad key, or an account setting that blocks these models (OpenRouter's data policy): not worth retrying now.
-      if (
-        FATAL.test(lastError) ||
-        /\b401\b|invalid api key|invalid_api_key|data policy|No endpoints found/i.test(
-          lastError,
-        )
-      ) {
-        // A bad key for this provider: leave its models alone for a while and try the other provider.
-        for (const s of steps)
-          if (s.provider === step.provider)
-            coolUntil.set(s.label, {
-              until: Date.now() + 10 * 60_000,
-              why: "busy",
-            });
-        break;
-      }
-      const cd = coolDownFor(lastError);
-      if (cd) coolUntil.set(label, { until: Date.now() + cd.ms, why: cd.why });
-      if (BUSY.test(lastError)) {
+
+        attempts++;
         opts.onAttempt?.(
           label,
-          cd?.why === "day"
-            ? `${label}: ${WHY.day}, trying the next model`
-            : `${label} is busy, trying the next model`,
+          attempt === 1
+            ? `Asking ${label}`
+            : `Asking ${label} again (the first answer was not valid)`,
         );
-        await new Promise((r) => setTimeout(r, 300));
-        break; // try the next model
-      }
-      if (/thinking/i.test(lastError)) useThinking = false;
-      if (
-        /not found|NOT_FOUND|not supported|model_not_found|does not exist|decommissioned/i.test(
-          lastError,
+        try {
+          const contents =
+            lastError && !BUSY.test(lastError)
+              ? `${user}\n\nYour previous answer was invalid (${lastError}). Return valid JSON that follows the schema.`
+              : user;
+          // Free models on the second provider can queue; they get longer (OpenRouter tries its list within one call).
+          const timeout = Math.min(
+            opts.timeoutMs ?? (step.provider === "compat" ? 38_000 : 15_000),
+            left,
+          );
+          let raw: string;
+          let answeredBy = label;
+          if (step.provider === "gemini") {
+            const call = ai!.models.generateContent({
+              model,
+              contents,
+              config: {
+                systemInstruction: SYSTEM_PROMPT,
+                responseMimeType: "application/json",
+                responseJsonSchema: JSON_SCHEMA,
+                maxOutputTokens: 8192,
+                // Low thinking keeps a review fast. Dropped if a model does not accept it.
+                ...(useThinking
+                  ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+                  : {}),
+              },
+            });
+            raw = (await withTimeout(call, timeout)).text ?? "";
+          } else {
+            const r = await callCompatible(
+              opts.fallback!,
+              model,
+              SYSTEM_PROMPT,
+              contents,
+              timeout,
+            );
+            raw = r.content;
+            if (r.model !== model)
+              answeredBy = `${r.model} via ${opts.fallback!.name}`;
+          }
+          const parsed = ModelOutput.safeParse(JSON.parse(raw));
+          if (parsed.success)
+            return { output: parsed.data, model: answeredBy, attempts };
+          lastError = parsed.error.issues
+            .slice(0, 3)
+            .map((i) => `${i.path.join(".")}: ${i.message}`)
+            .join("; ");
+        } catch (e) {
+          lastError =
+            e instanceof Error ? e.message.slice(0, 400) : "unknown error";
+        }
+        errors.push(`${label} #${attempt}: ${lastError}`);
+        console.error(`[model] ${label} attempt ${attempt} failed:`, lastError);
+        // A bad key, or an account setting that blocks these models (OpenRouter's data policy): not worth retrying now.
+        if (
+          FATAL.test(lastError) ||
+          /\b401\b|invalid api key|invalid_api_key|data policy|No endpoints found/i.test(
+            lastError,
+          )
+        ) {
+          // A bad key for this provider: leave its models alone for a while and try the other provider.
+          for (const s of steps)
+            if (s.provider === step.provider)
+              coolUntil.set(s.label, {
+                until: Date.now() + 10 * 60_000,
+                why: "busy",
+              });
+          break;
+        }
+        const cd = coolDownFor(lastError);
+        if (cd)
+          coolUntil.set(label, { until: Date.now() + cd.ms, why: cd.why });
+        if (BUSY.test(lastError)) {
+          opts.onAttempt?.(
+            label,
+            cd?.why === "day"
+              ? `${label}: ${WHY.day}, trying the next model`
+              : `${label} is busy, trying the next model`,
+          );
+          await new Promise((r) => setTimeout(r, 300));
+          break; // try the next model
+        }
+        if (/thinking/i.test(lastError)) useThinking = false;
+        if (
+          /not found|NOT_FOUND|not supported|model_not_found|does not exist|decommissioned/i.test(
+            lastError,
+          )
         )
-      )
-        break;
+          break;
+      }
     }
+    throw new ModelError(errors.join(" | "));
+  };
+
+  const gemini = steps.filter((s) => s.provider === "gemini");
+  const second = steps.filter((s) => s.provider === "compat");
+  const errA: string[] = [];
+  const errB: string[] = [];
+  if (!gemini.length || !second.length) return runLane(steps, errA);
+
+  // Hedged request: Gemini goes first. If it has not answered within a few seconds (free tiers queue at busy
+  // hours), the second provider starts in parallel instead of waiting for every Gemini model to time out.
+  // The first valid answer wins; the other lane stops before its next call. Found in the live check, 17 Dec.
+  const laneA = runLane(gemini, errA);
+  const startB = new Promise<void>((resolve) => {
+    const t = setTimeout(resolve, opts.hedgeMs ?? HEDGE_MS);
+    laneA.catch(() => {
+      clearTimeout(t);
+      resolve();
+    });
+  });
+  const laneB = startB.then(() => {
+    if (done) throw new ModelError("another model answered");
+    return runLane(second, errB);
+  });
+  try {
+    const r = await Promise.any([laneA, laneB]);
+    done = true;
+    return r;
+  } catch {
+    throw new ModelError([...errA, ...errB].join(" | ") || "no model answered");
   }
-  throw new ModelError(errors.join(" | "));
 }
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {

@@ -145,4 +145,26 @@ describe("slow Gemini does not starve the second provider", () => {
     expect(cooling.some((c) => c.model === "gemini-3.8-flash" && c.seconds > 100)).toBe(true);
     expect(coolDownFor("gemini-3.8-flash #1: timed out after 15s")).toEqual({ ms: 120_000, why: "busy" });
   });
+
+  test("hedged: the second provider starts while Gemini is still thinking, and its answer is used at once", async () => {
+    vi.stubGlobal("fetch", hangGemini(ANSWER));
+    const t0 = Date.now();
+    const r = await extractWithModel({ text: TEXT, clientName: null, apiKey: "k", fallback: cfg, timeoutMs: 10_000, hedgeMs: 100, budgetMs: 30_000 });
+    expect(r.model).toMatch(/via Groq$/);
+    expect(Date.now() - t0).toBeLessThan(3_000);
+  });
+
+  test("hedged: when Gemini answers in time, the second provider is never called", async () => {
+    const called: string[] = [];
+    vi.stubGlobal("fetch", async (url: string | URL | Request) => {
+      called.push(String(url));
+      if (String(url).includes("googleapis.com"))
+        return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(ANSWER) }] } }] }), { status: 200, headers: { "content-type": "application/json" } });
+      return ok(ANSWER);
+    });
+    const r = await extractWithModel({ text: TEXT, clientName: null, apiKey: "k", fallback: cfg, hedgeMs: 2_000 });
+    expect(r.model).toBe("gemini-3.8-flash");
+    await new Promise((res) => setTimeout(res, 2_300));
+    expect(called.some((u) => u.includes("groq.com"))).toBe(false);
+  });
 });
