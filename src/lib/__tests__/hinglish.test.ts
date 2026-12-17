@@ -172,3 +172,12 @@ describe("client questions in Hindi (Devanagari)", () => {
     expect(app.slots.find((s) => s.id === "goal")!.question!.hindi).toContain("ऐप");
   });
 });
+
+describe("festival deadlines", () => {
+  it("'needed before Diwali' asks for a date instead of being Missing", async () => {
+    const a = await analyze("We want an online store for our candles. Budget is ₹60,000, needed before Diwali.", { now: NOW });
+    const r = computeReview(a.items, a.vague, { na: {} }, a.projects);
+    expect(r.slots.find((s) => s.id === "deadline")!.status).toBe("unclear");
+    expect(findVague("दिवाली से पहले चाहिए").map((v) => v.slot)).toEqual(["deadline"]);
+  });
+});

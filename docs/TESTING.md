@@ -52,6 +52,7 @@ No input produced a 500 or a hang.
 | Keyboard only | Type, Ctrl+Enter reviews |
 | Reply flow | Sample reply → 5 answers → Accept all → review Ready; Undo one, reload: the decision and history are kept |
 | Contradicting reply | Budget and payment contradictions shown with both quotes; "Use the reply" replaces the earlier words; double-clicking a choice records it once |
+| Too many reviews from one connection | After many test runs from one machine the server answered "Too many reviews from this connection. Please try again in an hour." and the request text stayed in the box (the rate limit works as designed) |
 | Console errors | None in any journey except the expected network error while offline |
 
 ## Accessibility

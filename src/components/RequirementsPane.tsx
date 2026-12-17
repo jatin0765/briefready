@@ -182,7 +182,7 @@ function ItemRow({
 }
 
 function WhyPanel({ item, vague }: { item: Item; vague: VagueHit[] }) {
-  const { t, tx } = usePrefs();
+  const { t } = usePrefs();
   const ex = explainItem(item, vague);
   return (
     <div className="mt-2.5 rounded-[9px] border border-rule-2 bg-paper px-3 py-2.5">

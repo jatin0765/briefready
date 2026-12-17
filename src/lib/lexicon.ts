@@ -15,7 +15,7 @@ interface VagueTerm {
  */
 export const VAGUE_TERMS: VagueTerm[] = [
   // Deadline
-  { pattern: "quickly|asap|as soon as possible|urgent(?:ly)?|soon|jaldi|jldi|jaldi se jaldi|turant|fatafat|at the earliest|jitna jaldi ho sake|जल्दी से जल्दी|जल्दी|जल्द|तुरंत|फटाफट|अर्जेंट|agle mahine|agle hafte|अगले महीने|अगले हफ़्ते|अगले हफ्ते", slot: "deadline", needs: "date" },
+  { pattern: "quickly|asap|as soon as possible|urgent(?:ly)?|soon|jaldi|jldi|jaldi se jaldi|turant|fatafat|at the earliest|jitna jaldi ho sake|जल्दी से जल्दी|जल्दी|जल्द|तुरंत|फटाफट|अर्जेंट|agle mahine|agle hafte|अगले महीने|अगले हफ़्ते|अगले हफ्ते|before diwali|by diwali|diwali se pehle|diwali tak|before the festive season|festive season|wedding season|दिवाली से पहले|दिवाली तक", slot: "deadline", needs: "date" },
   // Pages and scope size
   { pattern: "simple|basic|small|minimal|clean and simple|chhota|chota|chhoti|choti|simple sa|simple si|सिंपल सी|सिंपल सा|सिंपल|साधारण|छोटी|छोटा|बेसिक|jitne zaroori|jitne zaruri|jitne chahiye|जितने ज़रूरी|जितने जरूरी|जितने चाहिए", slot: "pages", needs: "count" },
   // Design

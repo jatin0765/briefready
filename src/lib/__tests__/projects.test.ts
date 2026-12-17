@@ -75,6 +75,9 @@ describe("project types: mobile app", () => {
     expect(slot("platforms")!.items.some((i) => /phone number/.test(i.quote))).toBe(false);
     expect(r.questions.length).toBeGreaterThan(0);
     for (const q of r.questions) expect(q.text).not.toMatch(/website/i);
+    const screens = r.slots.find((s) => s.id === "pages")!.question!;
+    expect(screens.text).toMatch(/^How many screens/);
+    expect(screens.hindi).toMatch(/स्क्रीन/);
   });
 
   it("an app request with no platform named asks which platforms", async () => {

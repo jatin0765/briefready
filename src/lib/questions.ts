@@ -56,15 +56,21 @@ function hindiOf(h: string): string {
 /** One plain question that would settle this slot, written for the client, in English and Hinglish. */
 export function slotQuestion(s: SlotState, noun = "website"): Question {
   // Questions are written for a website; for an app or a store the noun changes ("What should this app achieve...").
-  const n = (t: string) =>
-    noun === "website"
-      ? t
-      : t.replace(/(?<![\p{L}])(?:[Ww]ebsite|site)(s?)(?![\p{L}])/gu, (m, plural: string) => {
-          const w = noun + plural;
-          return m[0] === "W" ? w.charAt(0).toUpperCase() + w.slice(1) : w;
-        });
+  const n = (t: string) => {
+    if (noun === "website") return t;
+    const out = t.replace(/(?<![\p{L}])(?:[Ww]ebsite|site)(s?)(?![\p{L}])/gu, (m, plural: string) => {
+      const w = noun + plural;
+      return m[0] === "W" ? w.charAt(0).toUpperCase() + w.slice(1) : w;
+    });
+    // An app has screens, not pages.
+    return noun === "app" ? out.replace(/(?<![\p{L}])([Pp])age(s?)(?![\p{L}])/gu, (_, p: string, pl: string) => `${p === "P" ? "S" : "s"}creen${pl}`) : out;
+  };
   const NOUN_HI: Record<string, string> = { app: "ऐप", "online store": "ऑनलाइन स्टोर", "landing page": "लैंडिंग पेज" };
-  const nh = (t: string) => (noun === "website" ? t : t.replace(/वेबसाइट्स|वेबसाइट|साइट/g, (m) => (m === "वेबसाइट्स" ? `${NOUN_HI[noun] ?? noun}` : (NOUN_HI[noun] ?? noun))));
+  const nh = (t: string) => {
+    if (noun === "website") return t;
+    const out = t.replace(/वेबसाइट्स|वेबसाइट|साइट/g, () => NOUN_HI[noun] ?? noun);
+    return noun === "app" ? out.replace(/पेज/g, "स्क्रीन") : out;
+  };
   const q = (text: string, hinglish: string, why: string): Question => ({
     id: `q-${s.id}`,
     slot: s.id,

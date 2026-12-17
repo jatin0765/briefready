@@ -308,9 +308,25 @@ What they said (only people who agreed to be quoted, without names): “it is go
 
 ## Screenshots
 
-| Review: click a requirement to see its source | After the client's reply |
+Round 3:
+
+| What the client's reply settles (5 answers, 5 questions) | A reply that contradicts the request (both quotes) |
 | --- | --- |
-| ![Review with connector line](docs/screenshots/review-connector.jpg) | ![Review after reply](docs/screenshots/review-after-reply.jpg) |
+| ![Reply panel](docs/screenshots/reply-panel.jpg) | ![Reply contradiction](docs/screenshots/reply-contradiction.jpg) |
+
+| Mobile app: platforms, log-in, store listing | Online store, with a logo request out of scope |
+| --- | --- |
+| ![App review](docs/screenshots/app-review.jpg) | ![Store review](docs/screenshots/store-review.jpg) |
+
+| Hindi request, Hindi interface and Hindi questions | After accepting the reply: Ready for human review |
+| --- | --- |
+| ![Hindi review](docs/screenshots/hindi-review.jpg) | ![Review after reply](docs/screenshots/review-after-reply.jpg) |
+
+From Round 2:
+
+| Review: click a requirement to see its source | Home |
+| --- | --- |
+| ![Review with connector line](docs/screenshots/review-connector.jpg) | ![Home](docs/screenshots/home.jpg) |
 
 | Brief and questions | Dark mode, Hinglish request with a conflict |
 | --- | --- |
