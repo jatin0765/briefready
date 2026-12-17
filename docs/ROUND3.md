@@ -74,6 +74,9 @@ Every sample run in the English and Hindi interface, on desktop and a 390 px pho
 - On phones the floating info button covered the "No account needed" line on the home screen; it is now hidden on phones (the home footer carries the same note).
 - The history header squeezed into three lines on phones; the root layout no longer depends on a generated type, so `tsc` works on a fresh clone.
 
+### 17 December, evening: choose the project type by hand
+- The project type next to the review title is now a menu. If the type detected from the client's words is wrong, the user picks the right one; the review runs again with that type's decisions, the choice is kept through replies and reloads, and it goes into the history of changes. The API takes `projects` and ignores unknown types. Four tests added (195 in total).
+
 ### Carried into Round 3 from the Round 2 PDF (page 11, "Also carried into Round 3")
 - **Edit history (done):** every change to a review is kept with its time in "History of changes": wording edits, removals and restores, confirmations, "not needed" and taking it back, requirements added from the client's words, and reply decisions. Kept across reloads; Hindi lines.
 - **Held-out evaluation (done in part):** 20 new requests labelled and committed before the first run (`f74777a`). First run 87/100 with 2 false Confirmed and 2 invented numbers; causes fixed with tests; now 98/100. Not done: a second labeller and run-to-run agreement with the AI (needs a second person and a paid key).

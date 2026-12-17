@@ -11,7 +11,7 @@ import { cleanPaste } from "@/lib/paste";
 import { effectiveItems, historyNote, reconcile, REPLY_MARK, replyStartOf, type DecisionState, type Decisions, type HistoryEntry, type ReplyAnswer } from "@/lib/reconcile";
 import { ReplyPanel } from "./ReplyPanel";
 import { HistoryPanel } from "./HistoryPanel";
-import { PROJECT_LABEL } from "@/lib/projects";
+import { PROJECT_LABEL, PROJECT_TYPES } from "@/lib/projects";
 import { SLOT_BY_ID } from "@/lib/slots";
 import type { ProjectType } from "@/lib/types";
 
@@ -33,6 +33,39 @@ import { Tour } from "./Tour";
 import { Chip, IconBack, IconSpark, Toast, type ToastAction } from "./ui";
 
 const PROJECT_HI: Record<ProjectType, string> = { website: "वेबसाइट", app: "मोबाइल ऐप", store: "ऑनलाइन स्टोर", landing: "लैंडिंग पेज" };
+
+/**
+ * The project type, shown as a small menu. The type is detected from the client's words; when the guess is wrong
+ * the user picks the right one and the review runs again with that type's decisions.
+ */
+function ProjectPicker({ current, chosen, label, onChange }: { current: ProjectType[]; chosen: boolean; label: (p: ProjectType) => string; onChange: (ps: ProjectType[], name: string) => void }) {
+  const { t } = usePrefs();
+  const key = current.join("+");
+  const options: ProjectType[][] = PROJECT_TYPES.map((p) => [p]);
+  if (current.length > 1) options.unshift(current);
+  const name = (ps: ProjectType[]) => ps.map(label).join(" + ");
+  return (
+    <label className="relative inline-flex items-center" title={t("typeHint")}>
+      <span className="sr-only">{t("projectType")}</span>
+      <select
+        value={key}
+        onChange={(e) => {
+          const ps = e.target.value.split("+") as ProjectType[];
+          if (e.target.value !== key) onChange(ps, name(ps));
+        }}
+        className="h-[26px] cursor-pointer appearance-none rounded-[7px] border border-rule bg-paper py-0 pr-7 pl-2.5 text-[12.5px] font-semibold text-ink hover:border-ink/30"
+      >
+        {options.map((ps) => (
+          <option key={ps.join("+")} value={ps.join("+")}>
+            {name(ps)}
+            {chosen && ps.join("+") === key ? ` (${t("typeYours")})` : ""}
+          </option>
+        ))}
+      </select>
+      <svg aria-hidden width="10" height="10" viewBox="0 0 24 24" className="pointer-events-none absolute right-2.5 text-ink-3" fill="none" stroke="currentColor" strokeWidth="2.6"><path d="m6 9 6 6 6-6" /></svg>
+    </label>
+  );
+}
 
 const STORE_KEY = "briefready:v1";
 const DRAFT_KEY = "briefready:draft";
@@ -244,7 +277,7 @@ function AppInner() {
   }, []);
 
   const run = useCallback(
-    async (full: string, opts: { clientSpeaker?: string | null; keepEdits?: boolean; fromStage?: Stage } = {}) => {
+    async (full: string, opts: { clientSpeaker?: string | null; keepEdits?: boolean; fromStage?: Stage; projects?: ProjectType[] } = {}) => {
       setError(null);
       setLoadingText(full);
       setProgress([]);
@@ -257,7 +290,7 @@ function AppInner() {
         const res = await fetch("/api/analyze", {
           method: "POST",
           headers: { "Content-Type": "application/json", Accept: "application/x-ndjson" },
-          body: JSON.stringify({ text: full, clientSpeaker: opts.clientSpeaker ?? null }),
+          body: JSON.stringify({ text: full, clientSpeaker: opts.clientSpeaker ?? null, projects: opts.projects ?? null }),
         });
         let a: Analysis | null = null;
         if (!res.ok || !(res.headers.get("content-type") ?? "").includes("ndjson") || !res.body) {
@@ -362,7 +395,7 @@ function AppInner() {
     setHistory((h) => [...h, { at: Date.now(), answerId: "", slot: "goal", action: "reply", note: t("rcNewReply") }]);
     const full = `${base}${REPLY_MARK}${r.trim()}`;
     setText(full);
-    void run(full, { keepEdits: true, fromStage: "brief", clientSpeaker: analysis?.clientSpeaker });
+    void run(full, { keepEdits: true, fromStage: "brief", clientSpeaker: analysis?.clientSpeaker, projects: analysis?.projectsChosen ? analysis.projects : undefined });
   };
 
   useEffect(() => {
@@ -552,11 +585,15 @@ function AppInner() {
                           ) : (
                             <Chip tone="slate">{t("modeRules")}</Chip>
                           )}
-                          {analysis.projects && !(analysis.projects.length === 1 && analysis.projects[0] === "website") && (
-                            <Chip tone="ink" title={t("projectIs")}>
-                              {analysis.projects.map((p) => (lang === "hi" ? PROJECT_HI[p] : PROJECT_LABEL[p])).join(" + ")}
-                            </Chip>
-                          )}
+                          <ProjectPicker
+                            current={analysis.projects ?? ["website"]}
+                            chosen={Boolean(analysis.projectsChosen)}
+                            label={(p) => (lang === "hi" ? PROJECT_HI[p] : PROJECT_LABEL[p])}
+                            onChange={(ps, name) => {
+                              logChange("type", "goal", `${t("typeSetTo")} ${name}`);
+                              void run(text, { keepEdits: true, fromStage: "review", clientSpeaker: analysis.clientSpeaker, projects: ps });
+                            }}
+                          />
                           {reply && <Chip tone="ink">{t("includesReply")}</Chip>}
                           <AnimatePresence>
                             {diffCount > 0 && (
@@ -687,7 +724,7 @@ function AppInner() {
                             }}
                             onHover={setHovered}
                             runKey={runKey}
-                            onChangeClient={(name) => void run(text, { clientSpeaker: name, fromStage: "review" })}
+                            onChangeClient={(name) => void run(text, { clientSpeaker: name, fromStage: "review", projects: analysis.projectsChosen ? analysis.projects : undefined })}
                             onAddQuote={(quote) => setAddDraft({ quote, slot: guessSlot(quote, activeSlot ?? "features") })}
                           />
                         </div>

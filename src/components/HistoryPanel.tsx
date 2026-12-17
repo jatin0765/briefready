@@ -15,6 +15,7 @@ const MARK: Record<HistoryEntry["action"], { sign: string; tone: string }> = {
   na: { sign: "∅", tone: "text-ink-3" },
   "na-cleared": { sign: "↺", tone: "text-ink-2" },
   reply: { sign: "✉", tone: "text-ink-2" },
+  type: { sign: "⇄", tone: "text-ink-2" },
 };
 
 /** Every change to this review, newest first: edits, removals, confirmations, "not needed", additions and reply decisions. */

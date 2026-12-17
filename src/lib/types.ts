@@ -137,6 +137,8 @@ export interface Analysis {
   injection?: { start: number; end: number; text: string }[];
   /** Project types found in the request (website when none is named). Missing in reviews saved before Round 3. */
   projects?: ProjectType[];
+  /** True when the user chose the project type instead of letting the code detect it. */
+  projectsChosen?: boolean;
   /** The language the client wrote in. Missing in reviews saved before Round 3. */
   lang?: "en" | "hinglish" | "hi";
   /** Requests outside the product (logo design, social media posts...), listed so they are not priced by accident. */

@@ -6,7 +6,7 @@ import { localizeStatements, requestLang } from "./statements";
 import { detectTypes, findOutOfScope, PROJECT_ASKS, PROJECT_LABEL, retarget, retargetVague, typeRuleItems, withoutOutOfScope, withTypeRules } from "./projects";
 import { clientRanges, guessClient, inRanges, parseSpeakers } from "./speakers";
 import { computeReview } from "./status";
-import type { Analysis, Item, Progress, Rejected, SlotId, VagueHit, ValueKind } from "./types";
+import type { Analysis, Item, Progress, Rejected, SlotId, VagueHit, ValueKind, ProjectType } from "./types";
 import { extractValues } from "./values";
 import { locate, supportCheck } from "./verify";
 
@@ -26,6 +26,8 @@ export interface AnalyzeOptions {
   fallback?: FallbackConfig | null;
   model?: string;
   clientSpeaker?: string | null;
+  /** Project types chosen by the user; when set, they replace the ones detected from the text. */
+  projects?: ProjectType[] | null;
   now?: Date;
   /** Injected model call, for tests. */
   modelCall?: (text: string, client: string | null) => Promise<{ output: ModelOutput; model: string }>;
@@ -92,7 +94,8 @@ export async function analyze(rawText: string, opts: AnalyzeOptions = {}): Promi
   });
   emit({ step: "rules", state: "active", detail: "Checking amounts, dates, page counts and vague words" });
   const project = detectProject(clientText);
-  const projects = detectTypes(clientText);
+  const projectsChosen = Boolean(opts.projects && opts.projects.length);
+  const projects = projectsChosen ? opts.projects! : detectTypes(clientText);
   if (!(projects.length === 1 && projects[0] === "website")) {
     notices.push(
       `Reviewed as ${projects.map((p) => PROJECT_LABEL[p].toLowerCase()).join(" + ")}, so the checklist also asks about ${projects
@@ -272,6 +275,7 @@ export async function analyze(rawText: string, opts: AnalyzeOptions = {}): Promi
     items: finalItems,
     vague: finalVague,
     projects,
+    projectsChosen,
     outOfScope,
     lang,
     rejected,

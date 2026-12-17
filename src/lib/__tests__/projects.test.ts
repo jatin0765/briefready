@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { analyze } from "../analyze";
 import { CASES } from "../eval/cases";
-import { detectTypes, findOutOfScope, slotsFor } from "../projects";
+import { chosenTypes, detectTypes, findOutOfScope, slotsFor } from "../projects";
+import { POST } from "../../app/api/analyze/route";
 import { SAMPLES } from "../samples";
 import { SLOTS } from "../slots";
 import { computeReview } from "../status";
@@ -160,5 +161,48 @@ describe("out of scope: what stays", () => {
     expect(a.outOfScope!.map((o) => o.what)).toEqual(["Logo design"]);
     expect(slot("pages")!.items.length).toBeGreaterThan(0);
     expect(slot("design")!.status).not.toBe("confirmed");
+  });
+});
+
+describe("project type chosen by the user", () => {
+  const GYM = "We run a gym in Dehradun. Members should be able to book classes and log in with their phone number. Budget is ₹1,50,000.";
+
+  it("accepts known types only, each once, in a fixed order", () => {
+    expect(chosenTypes(["store", "app", "app", "boat"])).toEqual(["app", "store"]);
+    expect(chosenTypes(["boat"])).toBeNull();
+    expect(chosenTypes("app")).toBeNull();
+    expect(chosenTypes(undefined)).toBeNull();
+  });
+
+  it("a chosen type replaces the detected one and brings its decisions", async () => {
+    const auto = await analyze(GYM, { now: NOW });
+    expect(auto.projects).toEqual(["website"]);
+    expect(auto.projectsChosen).toBe(false);
+    const app = await analyze(GYM, { now: NOW, projects: ["app"] });
+    expect(app.projects).toEqual(["app"]);
+    expect(app.projectsChosen).toBe(true);
+    expect(app.notices.some((n) => n.startsWith("Reviewed as mobile app"))).toBe(true);
+    const ids = computeReview(app.items, app.vague, { na: {} }, app.projects).slots.map((s) => s.id);
+    expect(ids).toContain("platforms");
+    expect(ids).toContain("accounts");
+    // Every quote is still the client's own words.
+    for (const i of app.items) expect(GYM.slice(i.start, i.end)).toBe(i.quote);
+  });
+
+  it("choosing Website for an app request gives exactly the Round 2 checklist", async () => {
+    const text = SAMPLES.find((x) => x.label === "Mobile app")!.text;
+    const a = await analyze(text, { now: NOW, projects: ["website"] });
+    expect(computeReview(a.items, a.vague, { na: {} }, a.projects).slots.map((s) => s.id)).toEqual(SLOTS.map((s) => s.id));
+  });
+
+  it("the API takes the choice, ignores unknown types and never mixes up cached reviews", async () => {
+    const post = (body: object) => POST(new Request("http://x/api/analyze", { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": "10.77.0.1" }, body: JSON.stringify(body) }));
+    const a = await (await post({ text: GYM, projects: ["app"] })).json();
+    const b = await (await post({ text: GYM })).json();
+    const c = await (await post({ text: GYM, projects: ["boat"] })).json();
+    expect(a.projects).toEqual(["app"]);
+    expect(b.projects).toEqual(["website"]);
+    expect(c.projects).toEqual(["website"]);
+    expect(c.projectsChosen).toBe(false);
   });
 });

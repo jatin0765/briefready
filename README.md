@@ -18,7 +18,7 @@ Built for **CodeEncoders India 2026** (Round 2, finished in Round 3) by **Team C
 | --- | --- |
 | **1. Client-reply reconciliation.** Each answer in the client's reply is matched to the question it settles, with the client's exact words and the status before and after. A reply that contradicts the request (a different budget, date or page count, or a feature first asked for and then ruled out) is flagged with both quotes. Nothing changes until you accept it; accept, don't use and undo are kept in a history. | Click **Bakery website** → **See brief and questions** → **Use the sample reply** → **Update review with reply**. The panel *What the client's reply settles* maps the 5 answers to their 5 questions. |
 | **2. Full Hinglish and Devanagari.** Hindi in Devanagari, Hinglish and mixed scripts are reviewed, with quotes in the client's own script; Hindi dates, amounts (50 हज़ार, 1 लाख), durations and vague words are understood; client questions can be sent in English, Hinglish or Hindi; the Hindi interface now covers the "Why?" checks and progress too. | Click **Hindi request**. Switch the interface to हिंदी with the language button, and the questions to **हिंदी** on the brief screen. |
-| **3. More project types.** Mobile apps, online stores and landing pages are recognised from the client's words and get their own decisions (platforms, log-in, store listing; products, payments, shipping, returns; the main action). A logo, social media management or ads are listed as out of scope instead of being priced by accident. | Click **Mobile app** or **Online store** (the store one also asks for a logo). |
+| **3. More project types.** Mobile apps, online stores and landing pages are recognised from the client's words and get their own decisions (platforms, log-in, store listing; products, payments, shipping, returns; the main action). A logo, social media management or ads are listed as out of scope instead of being priced by accident. If the guess is wrong, pick the right type from the menu next to the review title and the review runs again with its decisions. | Click **Mobile app** or **Online store** (the store one also asks for a logo). |
 
 Also new: a **Service status** page ([/status](https://briefready-nine-wheat.vercel.app/status)) showing which AI path answers and how often the quote check removes an AI claim; after user testing, the **message to the client names out-of-scope work** (logo, social media…) in the language of the questions, and phones get a full-width **Accept all answers**; a **History of changes** timeline (every edit, removal, confirmation, "not needed" and reply decision, with its time), statements shown in the client's language for Hinglish and Hindi requests, a **held-out evaluation** labelled before its first run, pasted HTML is cleaned to plain text, the browser back button moves between screens, an e-mail "Subject:" line no longer leaks into quotes, vague words stay out of the goal line of the brief, and a second evaluation set in Hinglish and Hindi. The full log with commits is in [docs/ROUND3.md](docs/ROUND3.md).
 
@@ -243,7 +243,7 @@ Website decisions:
 | Motion (for React) | 15.0.2 | Springs, layout animations, 3D scene, tile flips |
 | Zod | 4.6.7 | Validates every model response |
 | chrono-node | 2.10.3 | Date parsing (keeps whether a year was stated) |
-| Vitest | 5.1.2 | 191 tests in 18 files: engine, all three evaluations, prompt injection, manual add and explanations, model cool-down, second provider, seeded fuzz tests, and in Round 3 reply reconciliation, project types, Hindi and Hinglish, Unicode and odd input, the AI path with fixed model answers, service status and the message to the client |
+| Vitest | 5.1.2 | 195 tests in 18 files: engine, all three evaluations, prompt injection, manual add and explanations, model cool-down, second provider, seeded fuzz tests, and in Round 3 reply reconciliation, project types, Hindi and Hinglish, Unicode and odd input, the AI path with fixed model answers, service status and the message to the client |
 | axe-core | 4.14.1 | Accessibility audit (WCAG 2.1 A and AA) of 20 screens, light and dark |
 | GitHub Actions | | CI: type check, lint, tests and a production build on every push |
 | Fontsource: Newsreader, Hanken Grotesk, Noto Sans Devanagari | 5.3 | Self-hosted fonts, including Hindi |
@@ -276,13 +276,13 @@ Ten requests (bakery, one-liner, Hinglish, chat, clinic, photographer, coaching,
 
 | What | How | Result |
 | --- | --- | --- |
-| Unit and integration tests | `npm test` (Vitest), run by CI on every push | 191 passing in 18 files |
+| Unit and integration tests | `npm test` (Vitest), run by CI on every push | 195 passing in 18 files |
 | Seeded fuzz tests | Random requests mixing English, Hindi, Hinglish, emoji, ₹ amounts, curly quotes and zero-width characters: quotes must be found with exact offsets, invented words never match, added numbers always fail, the whole pipeline never throws | Found and fixed 4 real bugs: emoji shifted highlight offsets; "January 1.5L" read as 1 January; "January 2027" written as 1 January 2027; "20 January 20" read as the year 2020 |
 | Prompt injection | 8 English and Hinglish attack lines must be caught; samples and the 10 evaluation cases must raise no false alarm; a model that obeys the attack still cannot confirm anything | Passing |
 | Accessibility | `npm run a11y` (axe-core, WCAG 2.1 A and AA) on home, review, add dialog, brief, reply panel, online-store review and brief, Hindi review, evaluation and service status, light and dark (20 screens) | 0 violations (Round 3 fixed one dark-mode contrast issue in the reply panel) |
 | Evaluation regression | The 10 English, 10 Hinglish/Hindi and 20 held-out labelled cases with the rule check | 50 of 50, 48 of 50 and 98 of 100 (first held-out run: 87 of 100); 0, 0 and 1 false Confirmed (the store case, by design) |
 | Reply reconciliation | The bakery reply mapped answer by answer; contradictions in budget, page count, date and payment; accept, don't use, undo; a reply that answers nothing; a reply that is only "Thanks!"; a requirement added by hand from the reply | 16 tests |
-| Project types | Detection (including "WhatsApp", "approve" and "web app" not taken as apps), app/store/landing decisions, mixed requests, "cash on delivery" is payment not shipping, out-of-scope requests, website path unchanged | 18 tests |
+| Project types | Detection (including "WhatsApp", "approve" and "web app" not taken as apps), app/store/landing decisions, mixed requests, "cash on delivery" is payment not shipping, out-of-scope requests, website path unchanged; a type chosen by hand replaces the detected one (engine and API) | 22 tests |
 | Hindi and Hinglish | Devanagari digits, Hindi dates, amounts, durations and page counts; Hindi vague words and negation on whole words only; support check across scripts; Hindi AI-instruction lines; Hindi questions for every decision | 18 tests, plus 12 Unicode tests |
 | Odd input and API | Empty, spaces only, 2 characters, one word, numbers only, emoji only, pasted HTML, a 7,000-character line, over 12,000 characters, CRLF and tabs, wrong JSON, a missing field, an unknown chat speaker | Clear 400 or 413 messages for bad input, a review for everything else, never a 500. Details: [docs/TESTING.md](docs/TESTING.md) |
 | Interface journeys | Playwright on the built app: empty and whitespace input disable Review, double-clicking a sample, reload on the review, reload during a review, back and forward, pasted HTML, offline, 360 and 390 px widths, keyboard only (Ctrl+Enter) | All pass; back button and pasted HTML were fixed in Round 3 |
@@ -424,7 +424,7 @@ cd briefready
 npm install
 cp .env.example .env.local   # add GEMINI_API_KEY (optional)
 npm run dev                  # http://localhost:3000
-npm test                     # 191 tests
+npm test                     # 195 tests
 npm run typecheck && npm run lint
 npm run a11y                 # needs the app running on port 3100 and Python Playwright
 ```
@@ -444,7 +444,7 @@ Never commit a key. `.env*` files are git-ignored; on Vercel the key is an envir
 
 | Endpoint | Purpose |
 | --- | --- |
-| `POST /api/analyze` | Body `{ "text": "...", "clientSpeaker": "Priya" }`. Returns verified items, vague words, removed claims, instruction-like lines, speakers and notices. With `Accept: application/x-ndjson` it streams one progress line per step, then the result. Limited to 6,000 characters and 20 reviews per connection per hour. |
+| `POST /api/analyze` | Body `{ "text": "...", "clientSpeaker": "Priya", "projects": ["app"] }` (`clientSpeaker` and `projects` are optional; `projects` replaces the detected type). Returns verified items, vague words, removed claims, instruction-like lines, speakers and notices. With `Accept: application/x-ndjson` it streams one progress line per step, then the result. Limited to 6,000 characters and 20 reviews per connection per hour. |
 | `GET /api/health` | Whether a model key is configured. `?ping=1` runs a tiny review; `?ping=1&provider=fallback` tests the second provider alone; `?sample=bakery&reply=1` shows how each item and slot was decided. Lists models cooling down after quota errors. Never returns a key. |
 | `GET /api/eval?run=1&token=...` | Runs the 10-case evaluation (about 20 model calls). Disabled unless `EVAL_TOKEN` is set on the server. |
 
@@ -463,7 +463,7 @@ Never commit a key. `.env*` files are git-ignored; on Vercel the key is an envir
 
 - Hindi and Hinglish are read through a word list, not a language model of its own: a Hindi word that is not in the list does not help confirm anything (safe, but it can leave a decision Unclear). For Hinglish and Hindi requests, statements for budget, deadline, pages, devices, languages, payment, design and platforms are shown in the client's language; other statements stay in English.
 - In the rule check, one clause that asks for two things, rules out a third and says "maybe later" is marked Unclear rather than split (the two misses in the Hinglish set).
-- Project types are chosen from keywords; an unusual way of naming an app or a store falls back to the website checklist, and the user cannot switch the type by hand yet.
+- Project types are detected from keywords; an unusual way of naming an app or a store falls back to the website checklist until the user picks the type from the menu.
 - The reply panel compares the request with the latest reply; a second reply replaces the first rather than stacking.
 - The prompt-injection guard is pattern based: it catches common phrasings, not every possible one. The main protection is that the model cannot set a status.
 - On the free tier, busy models can push a review to the rule check, which is less flexible with unusual wording.
@@ -477,7 +477,7 @@ For freelancers and small agencies in India who quote from WhatsApp messages. In
 1. **A second labeller and AI-mode accuracy (next).** The held-out set in Round 3 was labelled by the builder alone and run with the rule check only. A second person labelling the next 30 requests, and running them with the AI on a paid key several times, would give an independent accuracy number and run-to-run agreement. Needs: one more person, about two days, and about ₹200 of model calls.
 2. **Claim-level support check.** Today a statement passes if its numbers, its named features and 60% of its words are in the quote. Checking each claim (amount, date, feature, exclusion) separately would catch more meaning errors. Needs: about a week, using the 20 labelled cases as regression tests.
 3. **Several replies and a shareable record.** Stack more than one reply, and export the decision history with the brief, so the freelancer and the client agree on what changed. Needs: a small change to `reconcile.ts` and the brief export.
-4. **Choose or correct the project type by hand,** and add types users ask for (for example a booking system). Needs: the slot sets are already data, so mainly interface work.
+4. **More project types,** such as a booking system or a dashboard, as users ask for them. Choosing the type by hand already works (Round 3). Needs: the slot sets are already data, so mainly new decision lists and questions.
 5. **A paid model key and a shared rate limit (Redis)** before real client data is used, so the free-tier privacy and quota limits no longer apply. Needs: a budget of about ₹2 per review.
 
 ## Team and contribution

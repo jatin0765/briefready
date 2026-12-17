@@ -32,6 +32,15 @@ export function projectNoun(types: ProjectType[] | undefined): string {
   return { website: "website", app: "app", store: "online store", landing: "landing page" }[types[0]];
 }
 
+export const PROJECT_TYPES: ProjectType[] = ["website", "app", "store", "landing"];
+
+/** A project-type choice from outside (the API body): known types only, each once, in a fixed order. Null if none. */
+export function chosenTypes(v: unknown): ProjectType[] | null {
+  if (!Array.isArray(v)) return null;
+  const picked = PROJECT_TYPES.filter((t) => v.includes(t));
+  return picked.length ? picked : null;
+}
+
 export const PROJECT_LABEL: Record<ProjectType, string> = {
   website: "Website",
   app: "Mobile app",

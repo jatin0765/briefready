@@ -1,3 +1,4 @@
+import { chosenTypes } from "@/lib/projects";
 import { recordReview, snapshot } from "@/lib/metrics";
 import type { Analysis } from "@/lib/types";
 import { analyze, MAX_CHARS } from "@/lib/analyze";
@@ -35,7 +36,7 @@ export async function POST(request: Request) {
   } catch {
     return Response.json({ error: "The request could not be read. Please paste the text again." }, { status: 400 });
   }
-  const { text, clientSpeaker } = (body ?? {}) as { text?: unknown; clientSpeaker?: unknown };
+  const { text, clientSpeaker, projects } = (body ?? {}) as { text?: unknown; clientSpeaker?: unknown; projects?: unknown };
   if (typeof text !== "string" || text.trim().length < 3) {
     return Response.json({ error: "Paste a client request of at least a few words." }, { status: 400 });
   }
@@ -44,7 +45,8 @@ export async function POST(request: Request) {
   }
 
   const speaker = typeof clientSpeaker === "string" ? clientSpeaker : null;
-  const key = `${speaker ?? ""}\u0000${text}`;
+  const chosen = chosenTypes(projects);
+  const key = `${speaker ?? ""}\u0000${chosen?.join("+") ?? ""}\u0000${text}`;
   const stream = (request.headers.get("accept") ?? "").includes("application/x-ndjson");
 
   const run = async (onProgress?: (p: Progress) => void) => {
@@ -61,6 +63,7 @@ export async function POST(request: Request) {
       model: process.env.GEMINI_MODEL,
       fallback: fallbackConfig(),
       clientSpeaker: speaker,
+      projects: chosen,
       onProgress,
     });
     const { modelError: _omit, ...publicAnalysis } = analysis;

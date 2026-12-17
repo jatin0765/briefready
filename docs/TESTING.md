@@ -4,12 +4,12 @@ Everything below was run on 17 December 2026 on a production build (`npm run bui
 
 ## Automated tests (CI)
 
-`npm test`: 191 tests in 18 files, all passing. New in Round 3:
+`npm test`: 195 tests in 18 files, all passing. New in Round 3:
 
 | File | Tests | What it proves |
 | --- | --- | --- |
 | `reconcile.test.ts` | 16 | The 5 bakery answers map to their 5 questions; reply quotes are exact words from the reply; nothing changes until accepted; accept, don't use and undo; contradictions in budget, pages, date and payment with both quotes; a budget inside the earlier range and a year added to the same day are not contradictions; a reply that answers nothing; "Thanks!" is not an unanswered line |
-| `projects.test.ts` | 18 | Detection of app, store, landing page and mixed requests; "WhatsApp", "approve" and "web app" are not apps; each type's decisions and quotes; "cash on delivery" is a payment method, not shipping; logo and social media out of scope; "we already have a logo" is not; website-only requests keep the Round 2 checklist exactly |
+| `projects.test.ts` | 22 | A type chosen by hand replaces the detected one and brings its decisions; choosing Website for an app request gives exactly the Round 2 checklist; the API ignores unknown types and keeps cached reviews apart. Detection of app, store, landing page and mixed requests; "WhatsApp", "approve" and "web app" are not apps; each type's decisions and quotes; "cash on delivery" is a payment method, not shipping; logo and social media out of scope; "we already have a logo" is not; website-only requests keep the Round 2 checklist exactly |
 | `hinglish.test.ts` | 18 | Devanagari digits, Hindi dates, amounts, durations and page counts; Hindi vague words and negation on whole words only; the support check across scripts (and that a missing feature or number still fails); Hindi AI-instruction lines; every quote is the client's exact text; the 10-request Hinglish/Hindi evaluation (48/50, zero false Confirmed); Hindi for the engine's messages; a Hindi question for every decision of every project type |
 | `unicode.test.ts` | 12 | Devanagari words are never cut at a vowel sign or virama; letters typed composed or decomposed match; zero-width joiners; mixed-script quotes; the danda ends a sentence; Devanagari speaker names |
 | `reliability.test.ts` | 12 | Pasted HTML to plain text (and ordinary text with < or > untouched); odd input never breaks a review; the same request twice gives the same review |
