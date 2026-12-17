@@ -260,8 +260,14 @@ function storeStatement(slot: SlotId, text: string): string | null {
     return ms.length ? `Payment by ${ms.length > 1 ? `${ms.slice(0, -1).join(", ")} and ${ms[ms.length - 1]}` : ms[0]}` : null;
   }
   if (slot === "shipping") {
+    const free = /free (?:shipping|delivery) (?:above|over|on orders (?:above|over))\s*(?:₹|rs\.?\s*)?(\d[\d,]*\d|\d)/i.exec(text);
+    if (free) return `Free shipping above ₹${free[1]}`;
     const m = /(?:ship(?:ping)?|deliver(?:y|ies)?|courier)\s+(?:all over|across|within|throughout|pan)\s+([\p{L} ]{2,30}?)(?=[,.;!]|$)/iu.exec(text);
     return m ? `Shipping across ${m[1].trim().replace(/^india$/i, "India")}` : null;
+  }
+  if (slot === "policies") {
+    const m = /(returns?|refunds?|exchanges?)\s+(?:within|in|upto|up to)\s+(\d+)\s+days?/i.exec(text);
+    if (m) return `${m[1].charAt(0).toUpperCase()}${m[1].slice(1).toLowerCase()} within ${m[2]} days`;
   }
   return null;
 }

@@ -51,6 +51,8 @@ function hindiOf(h: string): string {
   if (m) return `आपने ${m[1]} लुक कहा। क्या आप 2-3 वेबसाइट्स भेज सकते हैं जो आपको पसंद हैं?`;
   m = /^Bas confirm kar dein: kya budget (.+) hai\?$/.exec(h);
   if (m) return `बस पक्का कर दें: क्या बजट ${m[1]} है?`;
+  m = /^Aapne (\d+)–(\d+) pages bataye\. Exactly kitne pages chahiye, aur kaun se\?$/.exec(h);
+  if (m) return `आपने ${m[1]}–${m[2]} पेज बताए। ठीक-ठीक कितने पेज चाहिए, और कौन से?`;
   m = /^Kya launch (.+) ko hai\?$/.exec(h);
   if (m) return `क्या लॉन्च ${m[1].replace(/[A-Z][a-z]+/, (mo) => MONTH_HI[mo] ?? mo)} को है?`;
   return h;
@@ -99,6 +101,13 @@ export function slotQuestion(s: SlotState, noun = "website"): Question {
           `${conflict}. How many pages should the site have, and which ones?`,
           `${conflict.replace("Different page counts:", "Aapne do alag page count bataye:")}. Site mein kitne pages chahiye, aur kaun se?`,
           "The page count drives effort and price.",
+        );
+      const range = s.reasons.map((r) => /^A range: (\d+)–(\d+) pages$/.exec(r)).find(Boolean);
+      if (range)
+        return q(
+          `You mentioned ${range[1]}–${range[2]} pages. How many pages exactly, and which ones?`,
+          `Aapne ${range[1]}–${range[2]} pages bataye. Exactly kitne pages chahiye, aur kaun se?`,
+          "A range leaves the price open by a page or more.",
         );
       const names = [...new Set(s.items.flatMap((i) => i.values.pageNames))];
       if (names.length) {

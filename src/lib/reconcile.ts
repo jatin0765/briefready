@@ -161,6 +161,20 @@ export function findConflict(slot: SlotId, text: string, earlier: Item[], reply:
     }
   }
 
+  // "Menu and gallery pages" earlier, "No gallery needed" in the reply: the same page asked for, then ruled out.
+  if (slot === "pages") {
+    for (const r of reply) {
+      if (!r.values.pageNames.length) continue;
+      const clash = earlier.filter((e) => e.polarity !== r.polarity && e.values.pageNames.some((n) => r.values.pageNames.includes(n)));
+      if (clash.length) {
+        const shared = clash[0].values.pageNames.find((n) => r.values.pageNames.includes(n))!;
+        const was = clash[0].polarity === "include" ? "asked for" : "ruled out";
+        const now = r.polarity === "include" ? "asked for" : "ruled out";
+        return { what: `${label}: ${shared} ${was} earlier, ${now} in the reply`, earlier: span(text, clash[0]), reply: span(text, r), supersedes: clash.map((c) => c.id) };
+      }
+    }
+  }
+
   // Asked for, then ruled out (or the other way round): the same feature with opposite polarity.
   for (const r of reply) {
     const rc = conceptsIn(r.quote);

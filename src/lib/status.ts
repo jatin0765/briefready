@@ -60,10 +60,14 @@ interface SlotEval {
   reasons: string[];
 }
 
+/** "5-6 pages", "6 to 8 screens" */
+const PAGE_RANGE = /(\d+)\s*(?:-|–|to)\s*(\d+)\s*(?:pages?|screens?)/i;
+
 function conflicts(slot: SlotId, items: Item[]): string | null {
   const inc = items.filter((i) => i.polarity === "include");
   if (slot === "pages") {
-    const counts = [...new Set(inc.flatMap((i) => i.values.counts))];
+    // "6-8 pages" in one sentence is a range (asked about as Unclear), not two clients' answers that disagree.
+    const counts = [...new Set(inc.filter((i) => !PAGE_RANGE.test(i.quote)).flatMap((i) => i.values.counts))];
     if (counts.length > 1) return `Different page counts: ${counts.join(" and ")}`;
   }
   if (slot === "deadline") {
@@ -130,6 +134,15 @@ function evalSlot(slot: SlotId, items: Item[], vague: VagueHit[], has: Set<SlotI
       break;
     case "pages":
       requirement = confirmed.some((i) => i.values.counts.length > 0 || i.values.pageNames.length > 0);
+      // "5-6 pages" is not decided yet: ask for the exact number.
+      if (!tags.has("conflict")) {
+        const range = confirmed.map((i) => PAGE_RANGE.exec(i.quote)).find(Boolean);
+        if (range) {
+          tags.add("range");
+          reasons.push(`A range: ${range[1]}–${range[2]} pages`);
+          requirement = false;
+        }
+      }
       break;
     case "payments":
       requirement = confirmed.some((i) => i.values.payment);

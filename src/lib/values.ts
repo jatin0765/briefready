@@ -40,7 +40,8 @@ export function findAmounts(text: string): number[] {
     // "60,000 to 80,000 rupees": the currency word after the range counts too.
     const hasCurrency = /₹|rs|inr/.test(m[0]) || /^\s*(?:rupees?|rs\.?|inr|\/-)/.test(t.slice(m.index + m[0].length, m.index + m[0].length + 10));
     const mult2 = m[4] ? MULT[m[4]] : undefined;
-    const mult1 = m[2] ? MULT[m[2]] : mult2;
+    // "75,000 to 1 lakh": the second unit does not carry back to a first number that is already written out in full.
+    const mult1 = m[2] ? MULT[m[2]] : toNumber(m[1]) >= 1000 ? undefined : mult2;
     if (!hasCurrency && !mult1 && !mult2 && !/rupee|budget/.test(t)) continue;
     if (!hasCurrency && !mult1 && !mult2) continue;
     const a = toNumber(m[1]) * (mult1 ?? 1);
@@ -112,7 +113,11 @@ export function findDurations(text: string): string[] {
   // "within a month", "in a week", "ek mahine mein"
   const one = /(?<![\p{L}\p{M}])(?:within|in|under)\s+(?:a|an|one)\s+(?:week|month|fortnight)(?![\p{L}\p{M}])/iu.exec(text);
   if (one) found.push(one[0]);
-  return found;
+  // "returns within 7 days", "delivery in 3 days", "refund in 2 weeks" are store policies, not the project deadline.
+  return found.filter((d) => {
+    const at = text.toLowerCase().indexOf(d.toLowerCase());
+    return at < 0 || !/(?:returns?|refunds?|exchanges?|replacements?|delivery|deliver|dispatch|shipping|ships?|cancell?ations?)\s*(?:\w+\s+){0,2}$/i.test(text.slice(Math.max(0, at - 30), at));
+  });
 }
 
 export function findDates(text: string, ref: Date = new Date()): DateValue[] {

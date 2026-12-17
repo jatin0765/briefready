@@ -95,6 +95,7 @@ const EXACT: Record<string, string> = {
 };
 
 const RULES: [RegExp, (...m: string[]) => string][] = [
+  [/^A range: (\d+)–(\d+) pages$/, (_, a, b) => `एक रेंज: ${a}–${b} पेज`],
   [/^characters (\d+)–(\d+)$/, (_, a, b) => `अक्षर ${a}–${b}`],
   [/^Stated as (optional|conditional)$/, (_, c) => (c === "optional" ? "वैकल्पिक बताया गया" : "शर्त के साथ बताया गया")],
   [/^(\d+) of (\d+) key words of the statement are in the quote \((\d+)%, needs (\d+)%\)$/, (_, f, r, p, n) => `कथन के ${r} में से ${f} मुख्य शब्द कोट में हैं (${p}%, ज़रूरी ${n}%)`],

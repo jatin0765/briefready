@@ -320,3 +320,43 @@ describe("judge's break-it requests, 17 Dec night", () => {
     expect((await review("Bhai ek app banana hai, android only, budget 2 lakh tak")).items("budget").map((i) => i.statement)).toContain("Budget: ₹2,00,000 tak");
   });
 });
+
+describe("fourth round, 17 Dec 23:00", () => {
+  const NOW17 = new Date("2026-12-17T23:00:00+05:30");
+  async function review(text: string) {
+    const a = await analyze(text, { now: NOW17 });
+    const r = computeReview(a.items, a.vague, { na: {} }, a.projects);
+    const slot = (id: string) => r.slots.find((s) => s.id === id)!;
+    return { a, r, slot, said: (id: string) => slot(id)?.items.map((i) => i.statement) ?? [] };
+  }
+
+  test("'75,000 to 1 lakh' is ₹75,000–₹1,00,000, not 7.5 billion", async () => {
+    expect((await review("We are a CA firm. Need a website. Budget 75,000 to 1 lakh.")).said("budget")).toContain("Budget: ₹75,000–₹1,00,000");
+    expect((await review("Website for my shop, budget 40-50k")).said("budget")).toContain("Budget: ₹40,000–₹50,000");
+    expect((await review("Website for my shop, budget 1 to 1.5 lakh")).said("budget")).toContain("Budget: ₹1,00,000–₹1,50,000");
+  });
+
+  test("'returns within 7 days' is a store policy, not the deadline; 'before Valentine's day' is vague", async () => {
+    const { said, slot, a } = await review("need online store for jewellery, 500 products, payments via razorpay and COD, free shipping above 999, returns within 7 days, budget ₹1.5L, launch before valentine's day");
+    expect(said("deadline").join(" ")).not.toMatch(/7 days/);
+    expect(slot("deadline").status).not.toBe("confirmed");
+    expect(a.vague.some((v) => /valentine/i.test(v.term))).toBe(true);
+    expect(said("policies")).toContain("Returns within 7 days");
+    expect(said("shipping")).toContain("Free shipping above ₹999");
+  });
+
+  test("'6-8 pages' is one range, asked about as a range, not two counts that disagree", async () => {
+    const { slot, r } = await review("Website for wedding planner. 6-8 pages. ₹45k.");
+    expect(slot("pages").tags).not.toContain("conflict");
+    expect(slot("pages").status).toBe("unclear");
+    expect(r.questions.map((q) => q.text)).toContain("You mentioned 6–8 pages. How many pages exactly, and which ones?");
+  });
+
+  test("a page asked for, then ruled out in the reply, is a contradiction", async () => {
+    const { reconcile, REPLY_MARK } = await import("../reconcile");
+    const full = `We need a website for our cafe in Pune with menu and gallery pages. Budget around 30k.${REPLY_MARK}No gallery needed. We will send photos and text.`;
+    const a = await analyze(full, { now: NOW17 });
+    const rec = reconcile(full, a.items, a.vague, { na: {} }, a.projects)!;
+    expect(rec.answers.find((x) => x.slot === "pages")?.conflict?.what).toBe("Pages or screens: gallery asked for earlier, ruled out in the reply");
+  });
+});

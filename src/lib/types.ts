@@ -149,7 +149,7 @@ export interface Analysis {
 }
 
 export type SlotStatus = "confirmed" | "unclear" | "missing" | "na";
-export type SlotTag = "conflict" | "check" | "optional" | "vague" | "year";
+export type SlotTag = "conflict" | "check" | "optional" | "vague" | "year" | "range";
 
 export interface Question {
   id: string;
