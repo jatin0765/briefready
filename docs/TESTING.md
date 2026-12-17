@@ -4,7 +4,7 @@ Everything below was run on 17 December 2026 on a production build (`npm run bui
 
 ## Automated tests (CI)
 
-`npm test`: 212 tests in 18 files, all passing. New in Round 3:
+`npm test`: 214 tests in 18 files, all passing. New in Round 3:
 
 | File | Tests | What it proves |
 | --- | --- | --- |

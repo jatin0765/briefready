@@ -91,6 +91,9 @@ The rule check is what a judge sees when every AI model is busy, so we ran 14 re
 - "ek mahine mein" is shown as "Needed in 1 month" (Hinglish "Chahiye: 1 mahine mein").
 - A second, judge-style round: "My shop sells mobile covers" settled Devices ("Works well on mobile phones"); a form-style "Pages: Home, About, Work, Contact" kept only two pages; "Timeline: 3 weeks" read "Needed 3 weeks"; "a website like Amazon" was not a store. All fixed (3 tests; 212 in total).
 
+### 17 December, 20:55: live check found a slow-Gemini problem
+The live health check (`/api/health?ping=1`) showed gemini-3.8-flash and 3.7-flash each timing out after 20 s; the 45 s budget ran out before the second provider was asked, so the review fell back to the rule check, although OpenRouter alone answered in 15 s. Fixed: each Gemini attempt now gets at most 15 s, 22 s are always kept for the second provider, the total budget is 50 s (the function limit is 60 s), and a model that times out is skipped for two minutes so the next review goes straight to a model that answers. Two tests reproduce it with a Gemini that never answers.
+
 ### Carried into Round 3 from the Round 2 PDF (page 11, "Also carried into Round 3")
 - **Edit history (done):** every change to a review is kept with its time in "History of changes": wording edits, removals and restores, confirmations, "not needed" and taking it back, requirements added from the client's words, and reply decisions. Kept across reloads; Hindi lines.
 - **Held-out evaluation (done in part):** 20 new requests labelled and committed before the first run (`f74777a`). First run 87/100 with 2 false Confirmed and 2 invented numbers; causes fixed with tests; now 98/100. Not done: a second labeller and run-to-run agreement with the AI (needs a second person and a paid key).

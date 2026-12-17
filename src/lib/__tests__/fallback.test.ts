@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { analyze } from "../analyze";
-import { coolDownFor, coolingModels, fallbackConfig, resetCoolDowns, unfence } from "../model";
+import { coolDownFor, coolingModels, extractWithModel, fallbackConfig, resetCoolDowns, unfence } from "../model";
 import { computeReview } from "../status";
 
 const NOW = new Date("2026-12-10T12:00:00+05:30");
@@ -119,5 +119,30 @@ describe("second provider (OpenAI-compatible, Groq by default)", () => {
     const cd = coolDownFor('429 {"error":{"message":"Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day"}}', now)!;
     expect(cd.why).toBe("day");
     expect(cd.ms).toBe(9 * 3600 * 1000);
+  });
+});
+
+// Found live on 17 Dec: two slow Gemini models (20 s each) used up the whole budget, so the second provider was never
+// asked and the review fell back to the rule check, although the second provider answered in 15 s on its own.
+describe("slow Gemini does not starve the second provider", () => {
+  const hangGemini = (answer: unknown) => async (url: string | URL | Request, init?: RequestInit) => {
+    if (String(url).includes("googleapis.com"))
+      return new Promise<Response>((_, reject) => init?.signal?.addEventListener("abort", () => reject(new Error("aborted"))));
+    return ok(answer);
+  };
+
+  test("time is kept for the second provider, and it answers", async () => {
+    vi.stubGlobal("fetch", hangGemini(ANSWER));
+    const r = await extractWithModel({ text: TEXT, clientName: null, apiKey: "k", fallback: cfg, timeoutMs: 300, budgetMs: 23_600 });
+    expect(r.model).toMatch(/via Groq$/);
+  });
+
+  test("a Gemini model that times out is skipped for two minutes", async () => {
+    vi.stubGlobal("fetch", hangGemini(ANSWER));
+    const r = await extractWithModel({ text: TEXT, clientName: null, apiKey: "k", fallback: cfg, timeoutMs: 200, budgetMs: 30_000 });
+    expect(r.model).toMatch(/via Groq$/);
+    const cooling = coolingModels();
+    expect(cooling.some((c) => c.model === "gemini-3.8-flash" && c.seconds > 100)).toBe(true);
+    expect(coolDownFor("gemini-3.8-flash #1: timed out after 15s")).toEqual({ ms: 120_000, why: "busy" });
   });
 });

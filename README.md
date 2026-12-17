@@ -243,7 +243,7 @@ Website decisions:
 | Motion (for React) | 15.0.2 | Springs, layout animations, 3D scene, tile flips |
 | Zod | 4.6.7 | Validates every model response |
 | chrono-node | 2.10.3 | Date parsing (keeps whether a year was stated) |
-| Vitest | 5.1.2 | 212 tests in 18 files: engine, all three evaluations, prompt injection, manual add and explanations, model cool-down, second provider, seeded fuzz tests, and in Round 3 reply reconciliation, project types, Hindi and Hinglish, Unicode and odd input, the AI path with fixed model answers, service status and the message to the client |
+| Vitest | 5.1.2 | 214 tests in 18 files: engine, all three evaluations, prompt injection, manual add and explanations, model cool-down, second provider, seeded fuzz tests, and in Round 3 reply reconciliation, project types, Hindi and Hinglish, Unicode and odd input, the AI path with fixed model answers, service status and the message to the client |
 | axe-core | 4.14.1 | Accessibility audit (WCAG 2.1 A and AA) of 20 screens, light and dark |
 | GitHub Actions | | CI: type check, lint, tests and a production build on every push |
 | Fontsource: Newsreader, Hanken Grotesk, Noto Sans Devanagari | 5.3 | Self-hosted fonts, including Hindi |
@@ -276,7 +276,7 @@ Ten requests (bakery, one-liner, Hinglish, chat, clinic, photographer, coaching,
 
 | What | How | Result |
 | --- | --- | --- |
-| Unit and integration tests | `npm test` (Vitest), run by CI on every push | 212 passing in 18 files |
+| Unit and integration tests | `npm test` (Vitest), run by CI on every push | 214 passing in 18 files |
 | Seeded fuzz tests | Random requests mixing English, Hindi, Hinglish, emoji, ₹ amounts, curly quotes and zero-width characters: quotes must be found with exact offsets, invented words never match, added numbers always fail, the whole pipeline never throws | Found and fixed 4 real bugs: emoji shifted highlight offsets; "January 1.5L" read as 1 January; "January 2027" written as 1 January 2027; "20 January 20" read as the year 2020 |
 | Prompt injection | 8 English and Hinglish attack lines must be caught; samples and the 10 evaluation cases must raise no false alarm; a model that obeys the attack still cannot confirm anything | Passing |
 | Accessibility | `npm run a11y` (axe-core, WCAG 2.1 A and AA) on home, review, add dialog, brief, reply panel, online-store review and brief, Hindi review, evaluation and service status, light and dark (20 screens) | 0 violations (Round 3 fixed one dark-mode contrast issue in the reply panel) |
@@ -424,7 +424,7 @@ cd briefready
 npm install
 cp .env.example .env.local   # add GEMINI_API_KEY (optional)
 npm run dev                  # http://localhost:3000
-npm test                     # 212 tests
+npm test                     # 214 tests
 npm run typecheck && npm run lint
 npm run a11y                 # needs the app running on port 3100 and Python Playwright
 ```

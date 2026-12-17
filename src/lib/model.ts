@@ -199,6 +199,9 @@ export function coolDownFor(
   }
   if (/\b503\b|UNAVAILABLE|high demand|overloaded/i.test(error))
     return { ms: 20_000, why: "busy" };
+  // A model that did not answer in time is likely slow for a while: skip it for two minutes, so the next
+  // review goes straight to a model that answers.
+  if (/timed out/i.test(error)) return { ms: 120_000, why: "busy" };
   return null;
 }
 
@@ -473,7 +476,9 @@ export async function extractWithModel(opts: {
     ? `This is a chat. The client is "${opts.clientName}". Only extract from the client's lines.`
     : "The whole text is from the client.";
   const user = `${who}\n\n${fenceClientText(maskForModel(opts.text))}`;
-  const deadline = Date.now() + (opts.budgetMs ?? 45_000);
+  const deadline = Date.now() + (opts.budgetMs ?? 50_000);
+  // Slow Gemini models must not use up the time the second provider needs: keep this much for it.
+  const reserve = steps.some((s) => s.provider === "compat") ? 22_000 : 0;
 
   const errors: string[] = [];
   let attempts = 0;
@@ -491,6 +496,12 @@ export async function extractWithModel(opts: {
       const left = deadline - Date.now();
       if (left < 3_000)
         throw new ModelError(errors.concat("out of time").join(" | "));
+      const forGemini = left - reserve;
+      if (step.provider === "gemini" && forGemini < 5_000) {
+        errors.push(`${label}: skipped (time kept for the second provider)`);
+        opts.onAttempt?.(label, `${label} skipped: time kept for the second provider`);
+        break;
+      }
       attempts++;
       opts.onAttempt?.(
         label,
@@ -506,8 +517,8 @@ export async function extractWithModel(opts: {
         // Free models on the second provider can queue; they get a little longer.
         // Free models on the second provider can queue; they get longer (OpenRouter tries its list within one call).
         const timeout = Math.min(
-          opts.timeoutMs ?? (step.provider === "compat" ? 38_000 : 20_000),
-          left,
+          opts.timeoutMs ?? (step.provider === "compat" ? 38_000 : 15_000),
+          step.provider === "gemini" ? forGemini : left,
         );
         let raw: string;
         let answeredBy = label;
