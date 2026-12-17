@@ -194,7 +194,7 @@ const en = {
   useSampleReply: "Use the sample reply",
   replyIncluded: "A reply is already included.",
   rcTitle: "What the client's reply settles",
-  rcSub: "Each answer is matched to the question it settles, using the client's exact words from the reply. Nothing in the review changes until you accept it.",
+  rcSub: "Each answer is matched to the question it settles, using the client's exact words from the reply. Nothing in the review changes until you accept it, one by one or all at once.",
   rcAnswered: "answered",
   rcConflicts: "contradict the request",
   rcWaiting: "waiting for you",
@@ -232,6 +232,8 @@ const en = {
   backToReview: "Back to the review",
   greeting: "Hi! Thanks for reaching out. Before we share a quote, could you help us with a few details?",
   signoff: "Thank you!",
+  scopeInMsg: "Tell the client in the message:",
+  copyMessage: "Copy message",
 
   // Tour
   tour1t: "The client's words",
@@ -485,7 +487,7 @@ const hi: Record<StringKey, string> = {
   useSampleReply: "सैंपल जवाब इस्तेमाल करें",
   replyIncluded: "जवाब पहले से शामिल है।",
   rcTitle: "क्लाइंट के जवाब से क्या तय हुआ",
-  rcSub: "हर जवाब को उस सवाल से जोड़ा गया है जिसे वह तय करता है, जवाब में क्लाइंट के अपने शब्दों के साथ। आप मंज़ूर करें, तभी रिव्यू बदलेगा।",
+  rcSub: "हर जवाब को उस सवाल से जोड़ा गया है जिसे वह तय करता है, जवाब में क्लाइंट के अपने शब्दों के साथ। आप मंज़ूर करें (एक-एक करके या सब एक साथ), तभी रिव्यू बदलेगा।",
   rcAnswered: "जवाब मिले",
   rcConflicts: "रिक्वेस्ट से टकराते हैं",
   rcWaiting: "आपके फ़ैसले का इंतज़ार",
@@ -523,6 +525,8 @@ const hi: Record<StringKey, string> = {
   backToReview: "रिव्यू पर वापस",
   greeting: "Hi! Thanks for reaching out. Before we share a quote, could you help us with a few details?",
   signoff: "Thank you!",
+  scopeInMsg: "मैसेज में क्लाइंट को बताएँ:",
+  copyMessage: "मैसेज कॉपी करें",
 
   tour1t: "क्लाइंट के शब्द",
   tour1d: "हर हाइलाइट रिक्वेस्ट में मिली एक ज़रूरत है। हरा पक्का है, पीला अस्पष्ट, और लहराती लाइन अस्पष्ट शब्द दिखाती है।",

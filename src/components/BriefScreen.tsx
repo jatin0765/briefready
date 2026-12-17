@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { briefToMarkdown, briefToText, type Brief } from "@/lib/brief";
-import { STRINGS } from "@/lib/strings";
+import { clientMessage, scopeKinds, scopeNote } from "@/lib/message";
 import type { Review } from "@/lib/types";
 import { Readiness } from "./Indicators";
 import { usePrefs } from "./prefs";
@@ -157,10 +157,11 @@ export function BriefScreen({
   useEffect(() => setFreeText(generated), [generated]);
 
   const clean = questions.filter((q) => q.trim());
-  const questionsText = () => clean.map((q, i) => `${i + 1}. ${q}`).join("\n");
   // The message to the client is in the language of the questions, whatever language the interface uses.
-  const msgLang = qlang === "hindi" ? "hi" : qlang === "en" ? "en" : lang;
-  const waText = `${STRINGS[msgLang].greeting}\n\n${questionsText()}\n\n${STRINGS[msgLang].signoff}`;
+  // Work the client asked for that is not part of this quote is named in it, so it is settled before the price.
+  const kinds = useMemo(() => scopeKinds(brief.outOfScope ?? []), [brief.outOfScope]);
+  const [tellScope, setTellScope] = useState(true);
+  const waText = clientMessage(clean, qlang, tellScope ? kinds : []);
   const today = new Date().toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN", { day: "numeric", month: "long", year: "numeric" });
 
   let n = 0;
@@ -443,6 +444,14 @@ export function BriefScreen({
               </AnimatePresence>
               {questions.length === 0 && <li className="px-3 py-2 text-[13.5px] text-ink-3">{t("noOpen")}</li>}
             </ol>
+            {kinds.length > 0 && (
+              <label className="mx-5 mb-3 flex cursor-pointer items-start gap-2.5 rounded-[10px] border border-rose/20 bg-rose-2/50 px-3.5 py-2.5 text-[13.5px] text-ink">
+                <input type="checkbox" checked={tellScope} onChange={(e) => setTellScope(e.target.checked)} className="mt-[3px] size-4 shrink-0 accent-[var(--color-ink)]" />
+                <span>
+                  <span className="font-semibold">{t("scopeInMsg")}</span> <span className="text-ink-2">{scopeNote(kinds, qlang)}</span>
+                </span>
+              </label>
+            )}
             <div className="flex flex-wrap items-center gap-2 border-t border-rule-2 bg-desk/40 px-4 py-3">
               <a
                 href={`https://wa.me/?text=${encodeURIComponent(waText)}`}
@@ -455,7 +464,7 @@ export function BriefScreen({
                 </svg>
                 {t("whatsapp")}
               </a>
-              <CopyButton getText={questionsText} label={t("copyQuestions")} onDone={(ok) => ok && toast(t("copied"))} />
+              <CopyButton getText={() => waText} label={t("copyMessage")} onDone={(ok) => ok && toast(t("copied"))} />
               <button onClick={() => setQuestions((qs) => [...qs, ""])} className="ml-auto text-[13px] font-medium text-ink-2 hover:text-ink">
                 + {t("addQuestion")}
               </button>

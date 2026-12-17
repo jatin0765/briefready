@@ -48,6 +48,8 @@ with sync_playwright() as p:
         pg.get_by_role("button", name="Online store").first.click()
         pg.wait_for_selector("[data-tour=slots]"); pg.wait_for_timeout(2200)
         audit(pg, f"store-review-{theme}", out)
+        pg.locator("[data-tour=next]").click(); pg.wait_for_timeout(1200)
+        audit(pg, f"store-brief-{theme}", out)
         pg.get_by_role("button", name="New request").first.click(); pg.wait_for_timeout(800)
         pg.get_by_role("button", name="Hindi request").first.click()
         pg.wait_for_selector("[data-tour=slots]"); pg.wait_for_timeout(2200)

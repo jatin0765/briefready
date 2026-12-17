@@ -161,10 +161,11 @@ export function ReplyPanel({
           </div>
         </div>
         {acceptable > 0 && (
-          <div className="flex shrink-0 flex-col items-start gap-1">
+          // On a phone the one-tap "Accept all" is a full-width button right under the title (user testing, 17 Dec).
+          <div className="flex shrink-0 flex-col items-stretch gap-1 sm:items-start">
             <button
               onClick={onAcceptAll}
-              className="inline-flex h-10 items-center rounded-[10px] bg-teal px-4 text-[14px] font-semibold text-on-ink transition-transform active:scale-[0.98]"
+              className="inline-flex h-11 items-center justify-center rounded-[10px] bg-teal px-4 text-[14.5px] font-semibold text-on-ink transition-transform active:scale-[0.98] sm:h-10 sm:text-[14px]"
             >
               {t("rcAcceptAll")} ({acceptable})
             </button>

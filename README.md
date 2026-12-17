@@ -289,6 +289,24 @@ Ten requests (bakery, one-liner, Hinglish, chat, clinic, photographer, coaching,
 
 ## User testing
 
+### Round 3 (17 December 2026)
+
+**5 people tested the Round 3 features on the live app** (Google Form with four tasks: client reply, mobile app, online store, Hindi request). 3 students (computer science or IT), 1 freelance web developer, 1 person at a web agency; 3 first-time users and 2 who had tried the Round 2 version; 4 on a laptop, 1 on a phone.
+
+| Question | Result (5 responses) |
+|---|---|
+| Clear which question each reply answer settled | Yes, 5 of 5 |
+| Approve each reply answer, or change automatically | 4 approve, 1 automatically |
+| Mobile app decisions made sense | Yes, 5 of 5 |
+| Out-of-scope list useful when quoting | Yes 3, somewhat 2 |
+| Hindi request and interface worked well | Yes, 5 of 5 |
+| Ease of use / polish / trust / would use (1 to 5) | 4.4 / 5.0 / 4.2 / 5.0 |
+| Got stuck | Nobody reported it |
+
+Each tester ticked one task as finished without help (client reply 3, mobile app 1, online store 1), so we do not claim everyone did every task. **Changed because of it:** the message to the client now tells the client which requested work is not in this quote (the 2 "somewhat" answers), and on phones "Accept all answers" is a full-width button (the 1 tester who wanted automatic changes; approval stays because 4 of 5 wanted it). One tester again asked for a "more polished" UI without naming a screen, so no redesign was guessed. Details: [`docs/TESTING.md`](docs/TESTING.md#user-testing-round-3-17-december-2026).
+
+### Round 2 (11 December 2026)
+
 **6 people tested the live app on 11 December 2026** (Google Form with three fixed tasks, then a short questionnaire). Who they were: 4 students (computer science or IT), 1 freelance web developer, 1 person at a web agency or IT company. 3 used a phone and 3 a laptop. 2 had often received vague client requests and 4 sometimes.
 
 Tasks: run the bakery sample and press Review; find one Unclear requirement and open its “Why?”; edit one item, open the brief and copy it. Optional: select client words and add a requirement.
