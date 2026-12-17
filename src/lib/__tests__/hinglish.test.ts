@@ -239,3 +239,20 @@ describe("statements in the client's language", () => {
     expect(f.statement).toBe("Payment by UPI and cash on delivery");
   });
 });
+
+describe("edit history in Hindi", () => {
+  it("every kind of change has a Hindi line", async () => {
+    const { toHindi } = await import("../hi-text");
+    const notes = [
+      "Budget range: wording changed to “Budget ₹40,000”",
+      "Pages or screens: requirement removed (“We need 4 pages”)",
+      "Pages or screens: removed requirement restored",
+      "Core features: confirmed by you (“order cakes online”)",
+      "Hosting: marked not needed (“Client hosts it”)",
+      "Hosting: “not needed” taken back",
+      "Core features: added from the client's words (“pay at the counter”)",
+    ];
+    for (const n of notes) expect(toHindi(n), n).toMatch(/[\u0900-\u097F]/);
+    expect(toHindi("Budget range: wording changed to “Budget ₹40,000”")).toBe("बजट रेंज: शब्द बदले गए, अब “Budget ₹40,000”");
+  });
+});

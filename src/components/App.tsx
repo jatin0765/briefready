@@ -10,7 +10,9 @@ import { questionIn } from "@/lib/questions";
 import { cleanPaste } from "@/lib/paste";
 import { effectiveItems, historyNote, reconcile, REPLY_MARK, replyStartOf, type DecisionState, type Decisions, type HistoryEntry, type ReplyAnswer } from "@/lib/reconcile";
 import { ReplyPanel } from "./ReplyPanel";
+import { HistoryPanel } from "./HistoryPanel";
 import { PROJECT_LABEL } from "@/lib/projects";
+import { SLOT_BY_ID } from "@/lib/slots";
 import type { ProjectType } from "@/lib/types";
 
 import type { Analysis, Item, Overrides, Progress, Review, SlotId } from "@/lib/types";
@@ -379,6 +381,12 @@ function AppInner() {
     return () => window.removeEventListener("popstate", onPop);
   }, [analysis]);
 
+  // Every change the user makes is kept in the history, with its time (the edit-history timeline).
+  const logChange = (action: HistoryEntry["action"], slot: SlotId, note: string) =>
+    setHistory((h) => [...h, { at: Date.now(), answerId: "", slot, action, note }]);
+  const short = (s: string) => (s.length > 60 ? `${s.slice(0, 57).trimEnd()}…` : s);
+  const labelOf = (slot: SlotId) => SLOT_BY_ID[slot].label;
+
   const flash = (slots: SlotId[]) => {
     setChanged(new Set(slots));
     setTimeout(() => setChanged(new Set()), 4000);
@@ -676,6 +684,8 @@ function AppInner() {
                           onHover={setHovered}
                           onEdit={setEditing}
                           onSave={(id, tx) => {
+                            const it = items.find((i) => i.id === id);
+                            if (it && it.statement !== tx) logChange("edited", it.slot, `${labelOf(it.slot)}: wording changed to “${short(tx)}”`);
                             setItems((its) => its.map((i) => (i.id === id ? applyEdit(i, tx) : i)));
                             setEditing(null);
                             toast(t("edited"));
@@ -687,12 +697,14 @@ function AppInner() {
                             const k = `${gone.slot}:${gone.start}:${gone.end}`;
                             setItems((its) => its.filter((i) => i.id !== id));
                             setRemovedKeys((r) => [...r, k]);
+                            logChange("removed", gone.slot, `${labelOf(gone.slot)}: requirement removed (“${short(gone.quote)}”)`);
                             if (selected === id) setSelected(null);
                             toast(t("removedItem"), {
                               label: t("undo"),
                               onClick: () => {
                                 setItems((its) => (its.some((i) => i.id === id) ? its : [...its.slice(0, idx), gone, ...its.slice(idx)]));
                                 setRemovedKeys((r) => r.filter((x) => x !== k));
+                                logChange("restored", gone.slot, `${labelOf(gone.slot)}: removed requirement restored`);
                                 setToastMsg(null);
                                 setToastAction(null);
                               },
@@ -701,20 +713,28 @@ function AppInner() {
                           onAdd={(slot) => setAddDraft({ quote: "", slot: slot ?? activeSlot ?? "features" })}
                           onShortcuts={() => setShortcutsOpen(true)}
                           onConfirm={(id) => {
+                            const it = items.find((i) => i.id === id);
+                            if (it && !it.userConfirmed) logChange("confirmed", it.slot, `${labelOf(it.slot)}: confirmed by you (“${short(it.quote)}”)`);
                             setItems((its) => its.map((i) => (i.id === id ? { ...i, userConfirmed: true } : i)));
                             toast(t("confirmedByYou"));
                           }}
-                          onSetNa={(slot, reason) => setOverrides((o) => ({ na: { ...o.na, [slot]: reason } }))}
-                          onClearNa={(slot) =>
+                          onSetNa={(slot, reason) => {
+                            logChange("na", slot, `${labelOf(slot)}: marked not needed (“${short(reason)}”)`);
+                            setOverrides((o) => ({ na: { ...o.na, [slot]: reason } }));
+                          }}
+                          onClearNa={(slot) => {
+                            logChange("na-cleared", slot, `${labelOf(slot)}: “not needed” taken back`);
                             setOverrides((o) => {
                               const na = { ...o.na };
                               delete na[slot];
                               return { na };
-                            })
-                          }
+                            });
+                          }}
                         />
                       </div>
                     </div>
+
+                    <HistoryPanel history={history} />
                   </div>
 
                   <Connector id={selected} />
@@ -767,6 +787,7 @@ function AppInner() {
               onClose={() => setAddDraft(null)}
               onAdd={(item) => {
                 setItems((its) => [...its, item].sort((x, y) => x.start - y.start));
+                logChange("added", item.slot, `${labelOf(item.slot)}: added from the client's words (“${short(item.quote)}”)`);
                 setAddDraft(null);
                 setSelected(item.id);
                 setActiveSlot(item.slot);

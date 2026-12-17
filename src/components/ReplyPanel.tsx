@@ -129,7 +129,7 @@ export function ReplyPanel({
   onAcceptAll: () => void;
   onShow: (a: ReplyAnswer) => void;
 }) {
-  const { t, tx, qlang, lang } = usePrefs();
+  const { t, qlang } = usePrefs();
   const conflicts = rec.answers.filter((a) => a.kind === "conflict").length;
   const waiting = rec.answers.filter((a) => !decisions[a.id]).length;
   const acceptable = rec.answers.filter((a) => a.kind !== "conflict" && !decisions[a.id]).length;
@@ -137,7 +137,6 @@ export function ReplyPanel({
   const [expanded, setExpanded] = useState(false);
   const allDone = rec.answers.length > 0 && waiting === 0;
   const showList = !allDone || expanded;
-  const time = (ms: number) => new Date(ms).toLocaleTimeString(lang === "hi" ? "hi-IN" : "en-IN", { hour: "2-digit", minute: "2-digit" });
 
   return (
     <section className="paper mt-6 overflow-hidden" aria-label={t("rcTitle")} id="reply-panel">
@@ -217,23 +216,11 @@ export function ReplyPanel({
         </div>
       )}
 
-      <details className="group border-t border-rule-2 px-5 py-3">
-        <summary className="cursor-pointer text-[13px] font-semibold text-ink-2 select-none hover:text-ink">
+      <div className="border-t border-rule-2 px-5 py-3 text-[13px]">
+        <a href="#history" className="font-semibold text-ink-2 underline decoration-rule underline-offset-4 hover:text-ink">
           {t("rcHistory")} ({history.length})
-        </summary>
-        {history.length === 0 ? (
-          <p className="mt-2 text-[13px] text-ink-3">{t("rcHistoryEmpty")}</p>
-        ) : (
-          <ol className="mt-2 space-y-1 text-[13px] text-ink-2">
-            {[...history].reverse().map((h, i) => (
-              <li key={`${h.at}-${i}`} className="flex gap-3">
-                <span className="w-16 shrink-0 whitespace-nowrap text-ink-3 tabular-nums">{time(h.at)}</span>
-                <span>{tx(h.note)}</span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </details>
+        </a>
+      </div>
     </section>
   );
 }

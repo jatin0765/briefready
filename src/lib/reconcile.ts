@@ -77,7 +77,8 @@ export interface HistoryEntry {
   at: number;
   answerId: string;
   slot: SlotId;
-  action: "accepted" | "rejected" | "undone" | "reply";
+  /** Reply decisions, and (Round 3 edit history) every change the user makes to the review. */
+  action: "accepted" | "rejected" | "undone" | "reply" | "edited" | "removed" | "restored" | "confirmed" | "added" | "na" | "na-cleared";
   /** Short text for the history list, e.g. "Budget: Unclear → Confirmed". */
   note: string;
 }
