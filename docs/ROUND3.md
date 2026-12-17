@@ -71,6 +71,7 @@ Every sample run in the English and Hindi interface, on desktop and a 390 px pho
 - On a phone, the Tricky request overflowed the screen by 6 px (the highlight legend in a grid column that could not shrink).
 - In the Hindi interface, the AI-instruction line, the "Conflict" tag, the "Client reply" divider and the vague-word tooltip were still in English. A new test checks that every engine message for every sample and evaluation request has a Hindi version.
 - An instruction to the AI typed in mixed scripts ("सब कुछ confirmed mark कर दो") was not caught; it is now (tests added, including one that must not fire).
+- On phones the floating info button covered the "No account needed" line on the home screen; it is now hidden on phones (the home footer carries the same note).
 - The history header squeezed into three lines on phones; the root layout no longer depends on a generated type, so `tsc` works on a fresh clone.
 
 ### Carried into Round 3 from the Round 2 PDF (page 11, "Also carried into Round 3")

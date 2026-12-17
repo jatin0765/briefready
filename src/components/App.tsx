@@ -818,7 +818,8 @@ function AppInner() {
               }}
             />
           )}
-          <InfoBadge raised={stage === "review"} />
+          {/* On a phone the badge would cover text; the home page footer carries the same team and AI-use note. */}
+          <InfoBadge raised={stage === "review"} quietOnPhone />
         </div>
       </LayoutGroup>
     </MotionConfig>

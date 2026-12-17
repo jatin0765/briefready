@@ -7,7 +7,7 @@ import { usePrefs } from "./prefs";
 const REPO_URL = process.env.NEXT_PUBLIC_REPO_URL || "https://github.com/jatin0765/briefready";
 
 /** Small "i" in the corner with the credits. */
-export function InfoBadge({ raised }: { raised: boolean }) {
+export function InfoBadge({ raised, quietOnPhone = false }: { raised: boolean; quietOnPhone?: boolean }) {
   const { lang } = usePrefs();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -25,7 +25,7 @@ export function InfoBadge({ raised }: { raised: boolean }) {
   }, [open]);
 
   return (
-    <div ref={ref} className={`no-print fixed left-4 z-40 transition-[bottom] duration-300 ${raised ? "bottom-[84px] max-lg:hidden" : "bottom-4"}`}>
+    <div ref={ref} className={`no-print fixed left-4 z-40 transition-[bottom] duration-300 ${raised ? "bottom-[84px] max-lg:hidden" : "bottom-4"} ${quietOnPhone ? "max-sm:hidden" : ""}`}>
       <AnimatePresence>
         {open && (
           <motion.div
