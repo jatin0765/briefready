@@ -196,7 +196,7 @@ function WhyPanel({ item, vague }: { item: Item; vague: VagueHit[] }) {
 }
 
 function NaControl({ onSet }: { onSet: (reason: string) => void }) {
-  const { t, tx } = usePrefs();
+  const { t } = usePrefs();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   if (!open) {
