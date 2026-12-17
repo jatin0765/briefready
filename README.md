@@ -8,7 +8,7 @@ Project PDF (Round 2): [opens in the browser](https://briefready-nine-wheat.verc
 
 BriefReady turns a vague client request for a website, a mobile app or an online store into a draft brief you can quote from. Paste an email, a WhatsApp chat or call notes, in English, Hinglish or Hindi (Devanagari). BriefReady separates what the client **confirmed** from what is **unclear** or **missing**, checks every requirement against the client's exact words, writes the questions to send back, and when the client replies, shows which question each answer settles and what it contradicts.
 
-**Live app:** **https://briefready-nine-wheat.vercel.app**. No sign-in. Click a sample request to try it in two clicks.
+**Live app:** **https://briefready-nine-wheat.vercel.app**. **No account and no demo login needed:** the app has no sign-in at all, so everything works as soon as the page opens. Click a sample request to try it in two clicks.
 
 Built for **CodeEncoders India 2026** (Round 2, finished in Round 3) by **Team Cache Me Out** (Jatin Prakash).
 

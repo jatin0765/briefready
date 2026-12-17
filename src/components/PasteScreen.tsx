@@ -168,6 +168,7 @@ export function PasteScreen({
                 </button>
                 <span className="hidden text-[12px] text-ink-3 sm:inline">Ctrl + Enter</span>
               </div>
+              <p className="mt-2.5 text-[12.5px] text-ink-3">{t("noLogin")}</p>
             </div>
           </motion.div>
 
