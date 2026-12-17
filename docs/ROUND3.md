@@ -49,3 +49,8 @@ Devanagari vowel signs and the virama are combining marks, not letters, so word-
 - Interface: the reply panel folds to one line once every answer is decided; the bottom bar fits 360 px; landing copy covers apps, stores and Hindi; samples for a mobile app, an online store and a Hindi request.
 - Accessibility: the audit now covers 16 screens (reply panel, store review, Hindi review added); one dark-mode contrast issue fixed; 0 violations.
 - Docs: README rewritten for Round 3 and checked from a clean clone (install, 162 tests, type check and build all pass with no key).
+
+### 17 December, afternoon
+- AI-mode tests for every Round 3 feature with fixed model answers in Gemini's format (`model-mode.test.ts`); they found and fixed three gaps ("pick up" vs "pickup", missing common Hindi nouns, a "new logo" request settling design).
+- App questions say "screens" instead of "pages"; "before Diwali" and similar festival deadlines ask for a date.
+- README screenshots for the Round 3 features. Accessibility (16 screens, 0 violations) and the interface matrix re-run on the final build.
