@@ -79,7 +79,7 @@ export function detectProject(raw: string): { deliverable: boolean; appOnly: boo
 /** "25,000 se zyada nahi" or "not more than ₹30,000" sets a maximum; it does not rule anything out. */
 const MAXIMUM_RE = /(?:se|say)\s+(?:zyada|jyada|zada|adhik)\s+(?:nahi|nahin|nhi)|(?:not|no)\s+more\s+than|से\s+(?:ज़्यादा|ज्यादा|अधिक)\s+(?:नहीं|नही)/giu;
 
-function polarityOf(text: string): Polarity {
+export function polarityOf(text: string): Polarity {
   return EXCLUDE_RE.test(text.replace(MAXIMUM_RE, " ")) ? "exclude" : "include";
 }
 

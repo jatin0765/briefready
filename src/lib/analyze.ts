@@ -1,7 +1,8 @@
+import { shadow } from "./hindi";
 import { findInjection, INJECTION_CHECK, insideInjection } from "./injection";
-import { findVague } from "./lexicon";
+import { CONDITIONAL_RE, findVague, OPTIONAL_RE } from "./lexicon";
 import { extractWithModel, ModelError, type FallbackConfig, type ModelOutput } from "./model";
-import { detectProject, ruleItems } from "./rules";
+import { detectProject, polarityOf, ruleItems } from "./rules";
 import { localizeStatements, requestLang } from "./statements";
 import { detectTypes, findOutOfScope, PROJECT_ASKS, PROJECT_LABEL, retarget, retargetVague, typeRuleItems, withoutOutOfScope, withTypeRules } from "./projects";
 import { clientRanges, guessClient, inRanges, parseSpeakers } from "./speakers";
@@ -171,8 +172,10 @@ export async function analyze(rawText: string, opts: AnalyzeOptions = {}): Promi
           quote: span.text,
           start: span.start,
           end: span.end,
-          polarity: mi.polarity,
-          condition: mi.condition,
+          // The model's "exclude" or "maybe later" must be in the client's words: a quote with no "no", "don't",
+          // "nahi"... is a requirement, not an exclusion (a live answer on 17 Dec marked every item excluded).
+          polarity: mi.polarity === "exclude" && polarityOf(shadow(span.text)) !== "exclude" ? "include" : mi.polarity,
+          condition: mi.condition === "optional" && !OPTIONAL_RE.test(shadow(span.text)) ? "none" : mi.condition === "conditional" && !CONDITIONAL_RE.test(shadow(span.text)) ? "none" : mi.condition,
           source: "model",
           values,
           checks: support.ok ? [] : [support.reason ?? "Statement adds details not in the quote"],

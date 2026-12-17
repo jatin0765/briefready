@@ -4,6 +4,7 @@ import type { ModelOutput } from "../model";
 import { reconcile, REPLY_MARK, effectiveItems } from "../reconcile";
 import { SAMPLES } from "../samples";
 import { computeReview } from "../status";
+import { composeBrief } from "../brief";
 
 /**
  * The Round 3 features with the AI on. The model is replaced by a fixed answer written the way
@@ -150,5 +151,33 @@ describe("AI mode: Hindi (Devanagari)", () => {
     const r = computeReview(a.items, a.vague, { na: {} }, a.projects);
     expect(r.slots.find((s) => s.id === "budget")!.status).not.toBe("confirmed");
     expect(r.slots.find((s) => s.id === "features")!.status).not.toBe("confirmed");
+  });
+});
+
+// Live on 17 Dec, one AI answer marked every item of the gym app "exclude": the brief listed the app, log-in, budget and
+// date under "Explicitly excluded" and had no goal. The code now decides that: "exclude" needs a "no", "don't",
+// "nahi"... in the client's own words, and "maybe later" needs a "maybe", "later"...
+describe("AI mode: the model cannot rule out what the client asked for", () => {
+  it("an AI 'exclude' without a negation in the quote stays a requirement; a real one stays excluded", async () => {
+    const text = "Hi, we run a gym in Dehradun and want a mobile app for our members. They should be able to log in with their phone number and book classes. We don't need online payment. Budget is around ₹1,50,000 and we want it live by 1 April 2027.";
+    const a = await analyze(text, {
+      now: NOW,
+      modelCall: mock([
+        it_("goal", "Mobile app for gym members", "we run a gym in Dehradun and want a mobile app for our members", "exclude"),
+        it_("features", "Book classes", "book classes", "exclude", "optional"),
+        it_("features", "No online payment", "We don't need online payment", "exclude"),
+        it_("budget", "₹1,50,000", "Budget is around ₹1,50,000", "exclude"),
+        it_("deadline", "1 April 2027", "we want it live by 1 April 2027", "exclude", "conditional"),
+      ]),
+    });
+    const by = (s: string) => a.items.filter((i) => i.source === "model" && i.statement === s)[0];
+    expect(by("Mobile app for gym members").polarity).toBe("include");
+    expect(by("Book classes").polarity).toBe("include");
+    expect(by("Book classes").condition).toBe("none");
+    expect(by("1 April 2027").condition).toBe("none");
+    expect(by("No online payment").polarity).toBe("exclude");
+    const brief = composeBrief(a.items, a.vague, computeReview(a.items, a.vague, { na: {} }, a.projects), text, a.projects);
+    expect(brief.summary).toBe("Mobile app for gym members");
+    expect(brief.excluded.map((e) => e.text)).toEqual(["No online payment"]);
   });
 });
