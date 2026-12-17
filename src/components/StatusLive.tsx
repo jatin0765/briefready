@@ -60,7 +60,7 @@ export function StatusLive() {
         <>
           <section className="paper mt-10 px-6 py-5">
             <h2 className="font-serif text-[24px] font-semibold text-ink">The model chain</h2>
-            <p className="mt-1 text-[14px] text-ink-2">A review tries these in order. A model that is out of quota or busy is skipped for a while; the rule check always answers.</p>
+            <p className="mt-1 text-[14px] text-ink-2">Gemini is asked first, trying its models in order. If it has not answered within 4 seconds, the second provider starts in parallel and the first valid answer wins. A model that is out of quota or slow is skipped for a while; the rule check always answers.</p>
             <ul className="mt-3 divide-y divide-rule-2">
               {s.models.gemini.length === 0 && <Row name="Gemini" state="off" note="No key on this server" />}
               {s.models.gemini.map((m) => {
@@ -70,11 +70,20 @@ export function StatusLive() {
               <Row
                 name={s.models.second ? `Second provider · ${s.models.second}` : "Second provider"}
                 state={!s.models.second ? "off" : coolOf(s.models.second) ? "cooling" : "ready"}
-                note={!s.models.second ? "No key on this server" : coolOf(s.models.second)?.why ?? "Tried if every Gemini model fails"}
+                note={!s.models.second ? "No key on this server" : coolOf(s.models.second)?.why ?? "Starts in parallel if Gemini has not answered in 4 s"}
               />
               <Row name="Rule check (no AI)" state="always" note="Same quote and support checks; used when no model answers" />
             </ul>
           </section>
+
+          {s.window.reviews === 0 && (
+            <p className="paper mt-8 px-6 py-4 text-[14.5px] text-ink-2">
+              No reviews on this server instance yet (it started {fmtSince(s.since)}). Run a review in the app and come back; the hosting platform may send it to another instance, so the counts can stay at zero.{" "}
+              <a href="/" className="font-semibold text-ink underline decoration-rule underline-offset-4">
+                Open the app
+              </a>
+            </p>
+          )}
 
           <section className="mt-8 grid gap-4 sm:grid-cols-4">
             {[
