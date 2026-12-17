@@ -44,7 +44,7 @@ export async function GET(request: Request) {
     ms: Date.now() - t0,
   };
   if (!sample) return Response.json(base);
-  const r = computeReview(a.items, a.vague);
+  const r = computeReview(a.items, a.vague, { na: {} }, a.projects);
   return Response.json({
     ...base,
     coverage: r.coverage,
