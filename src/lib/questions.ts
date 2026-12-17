@@ -1,3 +1,4 @@
+import { formatINR } from "./format";
 import { formatDayMonth } from "./format";
 import type { Question, SlotState } from "./types";
 
@@ -48,6 +49,8 @@ function hindiOf(h: string): string {
   if (m) return `आपने ${m[1].replace(/ aur /g, " और ")} बताया। साइट में कौन से पेज चाहिए, और कुल कितने?`;
   m = /^Aapne (.+) look bola\. Kya aap 2-3 websites share kar sakte hain jo aapko pasand hain\?$/.exec(h);
   if (m) return `आपने ${m[1]} लुक कहा। क्या आप 2-3 वेबसाइट्स भेज सकते हैं जो आपको पसंद हैं?`;
+  m = /^Bas confirm kar dein: kya budget (.+) hai\?$/.exec(h);
+  if (m) return `बस पक्का कर दें: क्या बजट ${m[1]} है?`;
   m = /^Kya launch (.+) ko hai\?$/.exec(h);
   if (m) return `क्या लॉन्च ${m[1].replace(/[A-Z][a-z]+/, (mo) => MONTH_HI[mo] ?? mo)} को है?`;
   return h;
@@ -138,6 +141,15 @@ export function slotQuestion(s: SlotState, noun = "website"): Question {
     case "budget":
       if (conflict)
         return q(`${conflict}. Which budget should we plan for?`, "Aapne do alag budget bataye. Hum kaunse budget ke hisaab se plan karein?", "Two different amounts were mentioned.");
+      {
+        // An amount was written but is not confirmed (for example inside a line that reads like an instruction to an AI):
+        // ask the client to confirm that amount instead of asking for a budget as if none was given.
+        const amount = s.items.flatMap((i) => i.values.amounts)[0];
+        if (amount && !vagueTerms.length) {
+          const a = formatINR(amount);
+          return q(`Just to confirm: is the budget ${a}?`, `Bas confirm kar dein: kya budget ${a} hai?`, "An amount was given, but it needs confirmation before it goes into the brief.");
+        }
+      }
       return q(
         "Could you share a budget range so we can suggest the right scope?",
         "Kya aap ek budget range bata sakte hain, taaki hum sahi scope suggest kar sakein?",

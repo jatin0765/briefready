@@ -115,7 +115,8 @@ function evalSlot(slot: SlotId, items: Item[], vague: VagueHit[], has: Set<SlotI
   switch (slot) {
     case "budget":
       requirement = confirmed.some((i) => i.values.amounts.length > 0);
-      if (!requirement && !tags.has("vague")) reasons.push("No amount given");
+      if (!requirement && !tags.has("vague"))
+        reasons.push(items.some((i) => i.values.amounts.length > 0) ? "Amount given, needs your confirmation" : "No amount given");
       break;
     case "deadline":
       requirement = confirmed.some((i) => i.values.dates.some((d) => d.hasYear) || i.values.durations.length > 0);

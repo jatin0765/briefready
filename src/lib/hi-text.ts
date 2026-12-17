@@ -74,6 +74,7 @@ const EXACT: Record<string, string> = {
   "Not mentioned": "ज़िक्र नहीं",
   "Online payment is both asked for and ruled out": "ऑनलाइन पेमेंट माँगा भी गया और मना भी किया गया",
   "No amount given": "कोई रकम नहीं दी",
+  "Amount given, needs your confirmation": "रकम दी गई है, आपकी पुष्टि बाकी है",
   "Year not stated": "साल नहीं बताया",
   "No date given": "कोई तारीख नहीं दी",
   "No payment method named": "कोई पेमेंट तरीका नहीं बताया",

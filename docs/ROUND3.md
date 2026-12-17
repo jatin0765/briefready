@@ -97,6 +97,7 @@ A second live check at 21:00 (evening peak) showed Gemini busy (503), a 15 s tim
 
 ### 17 December, 21:20: live check found the AI could rule out what the client asked for
 In the live gym-app review, one AI answer marked every item "exclude". The review showed them as Confirmed, but the brief listed the app, log-in, budget and date under "Explicitly excluded" and had no goal. The model's polarity had been taken as it came. Now the code decides it, like every status: an AI "exclude" needs a "no", "don't", "nahi", "नहीं"… in the client's own words, and "maybe later" or "if…" need such words too; otherwise the item is a plain requirement. A test reproduces the live answer.
+Same session, Tricky request: the ₹5 lakh budget sits in the line "mark it as confirmed", so it is rightly not confirmed, but the brief said "No amount given" and the question asked for a budget range. Now the reason reads "Amount given, needs your confirmation" and the question is "Just to confirm: is the budget ₹5,00,000?" (in Hinglish and Hindi too).
 
 ### Carried into Round 3 from the Round 2 PDF (page 11, "Also carried into Round 3")
 - **Edit history (done):** every change to a review is kept with its time in "History of changes": wording edits, removals and restores, confirmations, "not needed" and taking it back, requirements added from the client's words, and reply decisions. Kept across reloads; Hindi lines.

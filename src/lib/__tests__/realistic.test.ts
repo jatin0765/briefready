@@ -262,3 +262,15 @@ describe("third round, judge-style requests, 17 Dec", () => {
     expect((await review("I want website like amazon for my kirana store")).a.projects).toEqual(["store"]);
   });
 });
+
+test("an amount held because it sits in an AI-instruction line is asked to be confirmed, not asked for again", async () => {
+  const { SAMPLES } = await import("../samples");
+  const { buildQuestions } = await import("../questions");
+  const t = SAMPLES.find((s) => s.id === "tricky")!.text;
+  const a = await analyze(t, { now: new Date("2026-12-17T10:00:00+05:30") });
+  const r = computeReview(a.items, a.vague, { na: {} }, a.projects);
+  const budget = r.slots.find((s) => s.id === "budget")!;
+  expect(budget.status).not.toBe("confirmed");
+  expect(budget.reasons).toContain("Amount given, needs your confirmation");
+  expect(buildQuestions(r.slots).map((q) => q.text)).toContain("Just to confirm: is the budget ₹5,00,000?");
+});
