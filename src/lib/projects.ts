@@ -52,7 +52,7 @@ const APP_RE = W(
   "mobile app|mobile apps|android app|ios app|iphone app|app for (?:android|ios|iphone)|play ?store|app ?store|flutter|react native|(?:an|our|ek|the|my|a mobile|new) app|app (?:chahiye|banana|banwana|bana do|banake)|mobile application|android application|ios application|मोबाइल ऐप|ऐप",
 );
 const STORE_RE = W(
-  "online store|online shop|e-?commerce|shopify|woocommerce|online (?:boutique|dukaan|dukan)|sell (?:our |my )?(?:products |items |clothes |jewell?e?ry |sarees )?online|add to cart|ऑनलाइन (?:स्टोर|दुकान)",
+  "online store|online shop|e-?commerce|shopify|woocommerce|online (?:boutique|dukaan|dukan)|sell (?:our |my )?(?:products |items |clothes |jewell?e?ry |sarees )?online|add to cart|(?:like|jaisa|jaisi|jaise)\\s+(?:amazon|flipkart|meesho|myntra|nykaa)|(?:amazon|flipkart|meesho|myntra)\\s+(?:jaisa|jaisi|jaise|type|style)|ऑनलाइन (?:स्टोर|दुकान)",
 );
 const LANDING_RE = W("landing page|lead page|squeeze page|लैंडिंग पेज");
 const WEBSITE_RE = W("website|web ?site|websites|site|web ?app|portal|portfolio|blog|वेबसाइट|साइट");

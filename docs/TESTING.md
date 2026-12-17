@@ -4,7 +4,7 @@ Everything below was run on 17 December 2026 on a production build (`npm run bui
 
 ## Automated tests (CI)
 
-`npm test`: 209 tests in 18 files, all passing. New in Round 3:
+`npm test`: 212 tests in 18 files, all passing. New in Round 3:
 
 | File | Tests | What it proves |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ Everything below was run on 17 December 2026 on a production build (`npm run bui
 | `metrics.test.ts` | 4 | The status counts name the path that answered (Gemini, second provider, rule check, reused); count verifier removals, fallbacks and held instruction lines; never keep the request text; `GET /api/analyze` serves them with `no-store` and no key |
 | `message.test.ts` | 4 | The message to the client names out-of-scope work once, in the language of the questions (English, Hinglish, Hindi), before the sign-off; no note when nothing is out of scope; Hindi questions get a Hindi greeting |
 | `hindi-ui.test.ts` | 1 | With the interface in Hindi, every check line, notice and decision reason the engine writes for every sample and all 40 evaluation requests has a Hindi version (it found one: the AI-instruction line) |
-| `realistic.test.ts` (added) | 16 | Real-world phrasing in the rule check (17 Dec): "No blog needed", "No ecommerce", page and week ranges, "max" and "under" budgets, "within a month", "end of this month", "before Christmas", form-style lines, "my clothing brand", a pricing page, one store clause with three decisions, and the same in Hinglish and Hindi. An e-mail "Subject:" line is not part of the goal quote; "premium" stays out of the goal line of the brief |
+| `realistic.test.ts` (added) | 19 | Real-world phrasing in the rule check (17 Dec): "No blog needed", "No ecommerce", page and week ranges, "max" and "under" budgets, "within a month", "end of this month", "before Christmas", form-style lines, "my clothing brand", a pricing page, one store clause with three decisions, the same in Hinglish and Hindi; "my shop sells mobile covers" is not a devices decision; "Pages: Home, About, Work, Contact"; "a website like Amazon" is a store. An e-mail "Subject:" line is not part of the goal quote; "premium" stays out of the goal line of the brief |
 
 ## API: bad and odd input (`POST /api/analyze`)
 

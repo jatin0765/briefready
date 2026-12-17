@@ -143,6 +143,7 @@ function statementFor(slot: SlotId, c: Clause, polarity: Polarity): string {
         const d = v.durations[0]
           .replace(/^(?:we need it|need it)\s+/i, "")
           .replace(/^(\d+)\s*(?:-|to)\s*(\d+)/, "in $1–$2")
+          .replace(/^(\d)/, "in $1")
           // "ek mahine" is read as "ek months": write "1 month", as the client meant.
           .replace(/^((?:within|in|under|next)\s+)?([\p{L}]+)\s+(day|week|month)s?$/iu, (m, pre, n, unit) => {
             if (/^(?:a|an)$/i.test(n)) return m;
@@ -171,6 +172,10 @@ function statementFor(slot: SlotId, c: Clause, polarity: Polarity): string {
       const names = v.pageNames.map((n) => n.charAt(0).toUpperCase() + n.slice(1));
       const range = /(\d+)\s*(?:-|–|to)\s*(\d+)\s*pages?/i.exec(t);
       if (range) return `${range[1]}–${range[2]} pages${names.length ? `: ${names.join(", ")}` : ""}`;
+      // A form-style list, "Pages: Home, About, Work, Contact": every page as the client wrote it.
+      const field = /(?<![\p{L}])pages?\s*:\s*([^.;\n]+)/iu.exec(t);
+      if (field && !v.counts.length && field[1].split(/,|\band\b/).filter((x) => x.trim()).length >= 2)
+        return `Pages: ${field[1].split(/,|\band\b/).map((x) => x.trim()).filter(Boolean).map((x) => x.charAt(0).toUpperCase() + x.slice(1)).join(", ")}`;
       if (v.counts.length && names.length) return `${v.counts[0]} pages: ${names.join(", ")}`;
       if (v.counts.length) return `${v.counts[0]} pages`;
       if (names.length) {
@@ -275,7 +280,8 @@ const RULES: SlotRule[] = [
   { slot: "design", test: (c) => DESIGN_HINT.test(c.text) && (/logo|branding|brand\s+(?:colou?rs?|guidelines?|identity|kit|book|style|fonts?)|colou?r|theme|font|palette|figma|mockup/i.test(c.text) || extractValues(c.text).reference) },
   { slot: "done", test: (c) => DONE_HINT.test(c.text) },
   { slot: "hosting", test: (c) => HOSTING_HINT.test(c.text) },
-  { slot: "devices", test: (c) => DEVICES_HINT.test(c.text) && !APP_ONLY.test(c.text) },
+  // "My shop sells mobile covers" is about the products, not about devices.
+  { slot: "devices", test: (c) => DEVICES_HINT.test(c.text) && !APP_ONLY.test(c.text) && !/(?<![\p{L}])(?:mobile|phone)s?\s+(?:covers?|cases?|accessor(?:y|ies)|repair(?:ing)?|shop|store|dukaan|dukan|parts|chargers?|recharge)(?![\p{L}])/iu.test(c.text) },
   { slot: "languages", test: (c) => LANG_HINT.test(c.text) },
   { slot: "revisions", test: (c) => REVISION_HINT.test(c.text) },
 ];
@@ -339,6 +345,6 @@ export function ruleItems(text: string, ranges: [number, number][]): Item[] {
 
 /** "We are a hardware store in Kanpur", "I run a physiotherapy clinic", "hum ek bakery chalate hain". */
 const SELF_BUSINESS = new RegExp(
-  `(?<![\\p{L}])(?:we are|we're|i am|i'm|we run|i run|we own|i own|we have|hum|hamari|hamara|humari|humara)\\s+(?:an?\\s+|ek\\s+|our\\s+)?(?:[\\p{L}-]+\\s+){0,3}(?:bakery|cafe|café|restaurant|shop|store|clinic|salon|gym|school|coaching|hotel|boutique|agency|firm|studio|ngo|dairy|pharmacy|hospital|academy|institute|centre|center|dukaan|dukan|kirana)(?![\\p{L}])`,
+  `(?<![\\p{L}])(?:we are|we're|i am|i'm|we run|i run|we own|i own|we have|my|our|hum|hamari|hamara|humari|humara)\\s+(?:an?\\s+|ek\\s+|our\\s+)?(?:[\\p{L}-]+\\s+){0,3}(?:bakery|cafe|café|restaurant|shop|store|clinic|salon|gym|school|coaching|hotel|boutique|agency|firm|studio|ngo|dairy|pharmacy|hospital|academy|institute|centre|center|dukaan|dukan|kirana)(?![\\p{L}])`,
   "iu",
 );

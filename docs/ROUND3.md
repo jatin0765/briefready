@@ -89,6 +89,7 @@ The rule check is what a judge sees when every AI model is busy, so we ran 14 re
 - "My clothing brand" no longer settles Design; a "pricing" page no longer settles Budget; a page list is not the goal; the goal leaves the budget and dates out.
 - One store clause ("around 200 products, razorpay payments, shipping all over india") now gives "About 200 products", "Payment by Razorpay" and "Shipping across India" instead of the whole clause three times.
 - "ek mahine mein" is shown as "Needed in 1 month" (Hinglish "Chahiye: 1 mahine mein").
+- A second, judge-style round: "My shop sells mobile covers" settled Devices ("Works well on mobile phones"); a form-style "Pages: Home, About, Work, Contact" kept only two pages; "Timeline: 3 weeks" read "Needed 3 weeks"; "a website like Amazon" was not a store. All fixed (3 tests; 212 in total).
 
 ### Carried into Round 3 from the Round 2 PDF (page 11, "Also carried into Round 3")
 - **Edit history (done):** every change to a review is kept with its time in "History of changes": wording edits, removals and restores, confirmations, "not needed" and taking it back, requirements added from the client's words, and reply decisions. Kept across reloads; Hindi lines.

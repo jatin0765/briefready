@@ -235,3 +235,30 @@ describe("second round of real-world phrasing, 17 Dec", () => {
     expect(said("shipping")).toContain("Shipping across India");
   });
 });
+
+describe("third round, judge-style requests, 17 Dec", () => {
+  const NOW17 = new Date("2026-12-17T10:00:00+05:30");
+  async function review(text: string) {
+    const a = await analyze(text, { now: NOW17 });
+    const r = computeReview(a.items, a.vague, { na: {} }, a.projects);
+    const slot = (id: string) => r.slots.find((s) => s.id === id);
+    return { a, slot, said: (id: string) => slot(id)?.items.map((i) => i.statement) ?? [] };
+  }
+
+  test("'my shop sells mobile covers' is the business, not a devices decision", async () => {
+    const { said } = await review("Can you make website? My shop sells mobile covers. how much it cost?");
+    expect(said("devices")).toEqual([]);
+    expect(said("goal")).toEqual(["My shop sells mobile covers"]);
+    expect((await review("Our website must be mobile friendly and work on all phones.")).said("devices")).toEqual(["Works well on mobile phones"]);
+  });
+
+  test("a form-style page list keeps every page; 'Timeline: 3 weeks' reads 'Needed in 3 weeks'", async () => {
+    const { said } = await review("We need a portfolio website. Budget: ₹25,000. Timeline: 3 weeks. Pages: Home, About, Work, Contact.");
+    expect(said("pages")).toEqual(["Pages: Home, About, Work, Contact"]);
+    expect(said("deadline")).toEqual(["Needed in 3 weeks"]);
+  });
+
+  test("'a website like Amazon' is an online store", async () => {
+    expect((await review("I want website like amazon for my kirana store")).a.projects).toEqual(["store"]);
+  });
+});
