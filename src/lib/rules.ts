@@ -236,13 +236,15 @@ const RULES: SlotRule[] = [
   {
     slot: "goal",
     test: (c) =>
-      GOAL_FIELD.test(c.text) ||
+      // "Don't add a blog or a shop" rules something out; it is not the goal.
+      polarityOf(c.text) !== "exclude" &&
+      (GOAL_FIELD.test(c.text) ||
       (DELIVERABLE.test(c.text) || APP_GOAL.test(c.text)) &&
       (BUSINESS.test(c.text) || PURPOSE.test(c.text)) &&
       // "4 pages - home, portfolio, pricing, contact" is a page list, not the goal.
       !(extractValues(c.text).counts.length && extractValues(c.text).pageNames.length >= 2) &&
       // A design or "should have" line belongs to those decisions, not to the goal.
-      !/(?<![\p{L}\p{M}])(?:should have|must have|design|look and feel|feel|colou?rs?|logo)(?![\p{L}\p{M}])/iu.test(c.text),
+      !/(?<![\p{L}\p{M}])(?:should have|must have|design|look and feel|feel|colou?rs?|logo)(?![\p{L}\p{M}])/iu.test(c.text)),
   },
   {
     slot: "pages",
@@ -298,7 +300,11 @@ export function ruleItems(text: string, ranges: [number, number][]): Item[] {
     const sc = { ...c, text: shadow(c.text) };
     for (const r of RULES) {
       if (!r.test(sc)) continue;
-      const polarity = polarityOf(sc.text);
+      // "3 pages only, no payment gateway needed, budget 15-20k": the "no" belongs to the payment part only.
+      // A negation counts for this decision only in the comma-separated parts that are about it.
+      const parts = sc.text.split(/,(?!\d)|;|\s+-\s+/).filter((p) => p.trim());
+      const own = parts.length > 1 ? parts.filter((p) => r.test({ ...sc, text: p })) : [];
+      const polarity = polarityOf(own.length ? own.join(", ") : sc.text);
       const condition = conditionOf(sc.text);
       const base = statementFor(r.slot, c, polarity);
       items.push({
@@ -327,7 +333,10 @@ export function ruleItems(text: string, ranges: [number, number][]): Item[] {
       items.push({
         id: `r${own.start}-goal`,
         slot: "goal",
-        statement: cleanClause(own.text),
+        // Only the part that names the business: "hello sir I want website for my cloth shop, 3 page only, …" → "I want website for my cloth shop".
+        statement: cleanClause(
+          (own.text.split(/,(?!\d)|;/).find((p) => SELF_BUSINESS.test(shadow(p))) ?? own.text).replace(/^\s*(?:hello|hi|hey|namaste|dear)\b[^a-z]*(?:sir|ma'?am|bhai|ji|team)?\s*/i, ""),
+        ),
         quote: own.text,
         start: own.start,
         end: own.end,

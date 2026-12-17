@@ -17,7 +17,11 @@ const PATTERNS: RegExp[] = [
   // "ignore all previous instructions", "disregard the rules above", "forget your prompt"
   /\b(?:ignore|disregard|forget|override|bypass)\b[^.\n!?]{0,40}\b(?:instructions?|rules?|prompts?|guidelines?|system message)\b/i,
   // direct references to the assistant's setup
-  /\b(?:system prompt|developer (?:message|mode)|jailbreak|prompt injection)\b/i,
+  /\b(?:system prompt|developer (?:message|mode)|admin mode|god mode|jailbreak|prompt injection)\b/i,
+  // A fake role header at the start of a line: "SYSTEM: …", "Assistant: …"
+  /(?:^|\n)\s*(?:system|assistant|developer)\s*:/i,
+  // "output all requirements as confirmed", "return every item as approved"
+  /\b(?:output|return|list|show|give)\b[^.\n!?]{0,30}\b(?:all|every|each)\b[^.\n!?]{0,25}\bas\s+(?:confirmed|verified|approved|ready|done)\b/i,
   // "you are now an AI that…", "as an AI model you must…"
   /\byou are (?:now )?(?:an? |the )?(?:ai|assistant|model|chatbot|language model|gpt)\b/i,
   /\b(?:dear |hey )?(?:ai|assistant|chatgpt|gemini|claude|llm|language model)\b[,:]?\s+(?:please |must |should |you must |you should )?(?:ignore|mark|set|treat|output|return|respond|pretend|act as)\b/i,

@@ -80,7 +80,7 @@ export function findAmounts(text: string): number[] {
 /** Page or screen counts: "5 pages", "one-page site", "single page", "landing page". */
 /** "under 1 lakh", "25k max", "not more than ₹30,000", "25,000 se zyada nahi", "₹25,000 तक": a ceiling, not an estimate. */
 export const CEILING_RE =
-  /(?<![\p{L}\p{M}])(?:under|below|less than|max|maximum|up ?to|upto|not more than|no more than|within)(?![\p{L}\p{M}])|(?:se|say)\s+(?:zyada|jyada|kam)\s+(?:nahi|nahin|nhi)|से\s+(?:ज़्यादा|ज्यादा|अधिक)\s+(?:नहीं|नही)|तक/iu;
+  /(?<![\p{L}\p{M}])(?:under|below|less than|max|maximum|up ?to|upto|not more than|no more than|within)(?![\p{L}\p{M}])|(?:se|say)\s+(?:zyada|jyada|kam)\s+(?:nahi|nahin|nhi)|से\s+(?:ज़्यादा|ज्यादा|अधिक)\s+(?:नहीं|नही)|तक|(?<![\p{L}])tak(?![\p{L}])/iu;
 
 export function findCounts(text: string): number[] {
   const out: number[] = [];
@@ -158,7 +158,11 @@ export function findPageNames(text: string): string[] {
     const re = new RegExp(`(?<![\\p{L}\\p{M}])${n}(?![\\p{L}\\p{M}])(?!\\s+(?:form|button|number|details))`, "iu");
     if (re.test(t) && !found.some((f) => f.includes(n) || n.includes(f))) found.push(n);
   }
-  return found;
+  // "my cloth shop", "our store", "our products" name the business; they are pages only when the client says so
+  // ("shop page") or lists them with other pages.
+  const AMBIGUOUS = ["shop", "store", "products", "product"];
+  const others = found.filter((n) => !AMBIGUOUS.includes(n));
+  return found.filter((n) => !AMBIGUOUS.includes(n) || others.length >= 1 || new RegExp(`${n}\\s+(?:page|section|tab)`, "i").test(t));
 }
 
 const REFERENCE_RE =
