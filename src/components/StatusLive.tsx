@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { StatusSnapshot } from "@/lib/metrics";
 
@@ -79,9 +80,9 @@ export function StatusLive() {
           {s.window.reviews === 0 && (
             <p className="paper mt-8 px-6 py-4 text-[14.5px] text-ink-2">
               No reviews on this server instance yet (it started {fmtSince(s.since)}). Run a review in the app and come back; the hosting platform may send it to another instance, so the counts can stay at zero.{" "}
-              <a href="/" className="font-semibold text-ink underline decoration-rule underline-offset-4">
+              <Link href="/" className="font-semibold text-ink underline decoration-rule underline-offset-4">
                 Open the app
-              </a>
+              </Link>
             </p>
           )}
 
