@@ -4,7 +4,8 @@
 
 [![CI](https://github.com/jatin0765/briefready/actions/workflows/ci.yml/badge.svg)](https://github.com/jatin0765/briefready/actions/workflows/ci.yml)
 
-Project PDF (Round 2): [opens in the browser](https://briefready-nine-wheat.vercel.app/CacheMeOut_BriefReady_Round2.pdf) · [copy in this repo](docs/CacheMeOut_BriefReady_Round2.pdf)
+**Project PDF (Round 3):** [opens in the browser](https://briefready-nine-wheat.vercel.app/CacheMeOut_BriefReady_Round3.pdf) · [copy in this repo](docs/CacheMeOut_BriefReady_Round3.pdf)  
+Round 2 PDF, for comparison: [opens in the browser](https://briefready-nine-wheat.vercel.app/CacheMeOut_BriefReady_Round2.pdf) · [copy in this repo](docs/CacheMeOut_BriefReady_Round2.pdf)
 
 BriefReady turns a vague client request for a website, a mobile app or an online store into a draft brief you can quote from. Paste an email, a WhatsApp chat or call notes, in English, Hinglish or Hindi (Devanagari). BriefReady separates what the client **confirmed** from what is **unclear** or **missing**, checks every requirement against the client's exact words, writes the questions to send back, and when the client replies, shows which question each answer settles and what it contradicts.
 
@@ -369,6 +370,7 @@ src/
     api/health/route.ts                   Setup check (model configured, sample runs)
     api/eval/route.ts                     10-case evaluation
     evaluation/page.tsx                   Public evaluation page, recomputed on deploy
+    status/page.tsx                       Service status page (Round 3)
     error.tsx, global-error.tsx           Error screens
     opengraph-image.png, icon.svg         Link preview and app icon
   components/
@@ -379,6 +381,8 @@ src/
     Connector.tsx, Tour.tsx, Loading.tsx  Connector line, guide, live scan
     BriefScreen.tsx                       Brief, questions, WhatsApp, print, download, reply
     ReplyPanel.tsx                        What the client's reply settles (Round 3)
+    HistoryPanel.tsx                      History of changes (Round 3)
+    StatusLive.tsx                        Live numbers on the status page (Round 3)
     AddDialog.tsx, CheckList.tsx          Add a missed requirement; the checks behind a status
     Shortcuts.tsx                         Keyboard shortcuts (press ?)
     Header.tsx, prefs.tsx, InfoBadge.tsx  Navigation, theme, language, text size
@@ -389,8 +393,11 @@ src/
     hindi.ts        Hindi reading copy and Devanagari words (Round 3)
     hi-text.ts      Hindi for the engine's messages (Round 3)
     paste.ts        Pasted HTML to plain text (Round 3)
+    statements.ts   Statements in the client's language (Round 3)
+    message.ts      The message to the client, with the out-of-scope note (Round 3)
+    metrics.ts      Counts and times for the status page, no request text (Round 3)
     sentence.ts     The sentence around a quote
-    model.ts        Gemini call, second provider (OpenAI-compatible), JSON schema, Zod, fallback chain, cool-downs, masking
+    model.ts        Gemini call, second provider (OpenAI-compatible), hedged request, JSON schema, Zod, cool-downs, masking
     quote.ts, normalize.ts, verify.ts     Quote matching and support check
     rules.ts, values.ts, lexicon.ts       Rule check, value parsing, vague words
     speakers.ts     Chat speaker split
@@ -401,8 +408,8 @@ src/
     manual.ts       Requirements added or edited by hand
     explain.ts      The checks behind each status ("Why?")
     slots.ts, strings.ts, samples.ts      Slot definitions, UI strings (en, hi), samples
-    eval/           Evaluation cases (English, and Hinglish/Hindi) and runner
-    __tests__/      Engine, injection, manual and explain, and fuzz tests
+    eval/           Evaluation cases (English, Hinglish/Hindi, held-out) and runner
+    __tests__/      18 test files, 219 tests
 scripts/
   a11y.py           Accessibility audit (axe-core, Playwright)
 .github/workflows/
@@ -411,6 +418,7 @@ docs/
   EVALUATION.md     Evaluation results and caveats
   ROUND3.md         Round 3 work log, commit by commit
   TESTING.md        Round 3 test matrix and results
+  CacheMeOut_BriefReady_Round3.pdf, CacheMeOut_BriefReady_Round2.pdf   Project PDFs
   screenshots/
 ```
 
