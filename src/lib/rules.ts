@@ -1,7 +1,7 @@
 import { shadow } from "./hindi";
 import { CONDITIONAL_RE, EXCLUDE_RE, findVague, OPTIONAL_RE } from "./lexicon";
 import type { Condition, Item, Polarity, SlotId } from "./types";
-import { extractValues } from "./values";
+import { extractValues, CEILING_RE, toNumber } from "./values";
 import { formatINR, formatDateValue } from "./format";
 
 export interface Clause {
@@ -57,7 +57,7 @@ const PAGE_HINT = W("pages?|sections?|screens?|show|display|include|list|showcas
 const FEATURE_HINT = W(
   "ship|ships|shipping|courier|deliver|delivers|home delivery|customers?|users?|visitors?|people|log ?in|login|sign ?up|form|forms|search|filter|booking|book|order|orders|ordering|payment|payments|pay|checkout|cart|whatsapp|chat|chatbot|newsletter|admin|dashboard|track|tracking|notifications?|reviews?|upload|download|map|maps|delivery|pickup|pick up|upi|cod|register|registration|enrol|enroll|enquiry|enquiries|enquire|donate|donation|subscribe",
 );
-const BUDGET_HINT = W("budget|cost|costs|price|pricing|quote|charges|rate|kitna|paisa|paise|rupees?|lakhs?|lacs?|not more than|no more than|maximum|se zyada nahi|se jyada nahi") ;
+const BUDGET_HINT = W("budget|cost|costs|price|quote|charges|rate|kitna|paisa|paise|rupees?|lakhs?|lacs?|not more than|no more than|maximum|se zyada nahi|se jyada nahi") ;
 const DEADLINE_HINT = W("deadline|launch|live|go live|ready|deliver|delivered|by|before|within|till|until|tak|jaldi|asap|urgent|due");
 const CONTENT_HINT = W(
   "content|copy|copywriting|text|photos?|images?|pictures?|videos?|write|written|writing|material|details",
@@ -133,11 +133,22 @@ function statementFor(slot: SlotId, c: Clause, polarity: Polarity): string {
   switch (slot) {
     case "budget":
       if (v.amounts.length >= 2) return `Budget: ${formatINR(Math.min(...v.amounts))}–${formatINR(Math.max(...v.amounts))}`;
+      // "under 1 lakh", "25k max", "not more than ₹30,000": a ceiling, not an estimate.
+      if (v.amounts.length === 1 && CEILING_RE.test(t))
+        return `Budget: up to ${formatINR(v.amounts[0])}`;
       if (v.amounts.length === 1) return `Budget: about ${formatINR(v.amounts[0])}`;
       return cleanClause(t);
     case "deadline":
       if (v.durations.length && !v.dates.length) {
-        const d = v.durations[0].replace(/^(?:we need it|need it)\s+/i, "");
+        const d = v.durations[0]
+          .replace(/^(?:we need it|need it)\s+/i, "")
+          .replace(/^(\d+)\s*(?:-|to)\s*(\d+)/, "in $1–$2")
+          // "ek mahine" is read as "ek months": write "1 month", as the client meant.
+          .replace(/^((?:within|in|under|next)\s+)?([\p{L}]+)\s+(day|week|month)s?$/iu, (m, pre, n, unit) => {
+            if (/^(?:a|an)$/i.test(n)) return m;
+            const k = toNumber(n.toLowerCase());
+            return Number.isFinite(k) && k > 0 ? `${pre ?? "in "}${k} ${unit}${k > 1 ? "s" : ""}` : m;
+          });
         return `Needed ${d.charAt(0).toLowerCase()}${d.slice(1)}`;
       }
       if (v.dates.length) {
@@ -158,10 +169,13 @@ function statementFor(slot: SlotId, c: Clause, polarity: Polarity): string {
       if (v.counts.length && /blog/i.test(t)) return `Blog with ${v.counts[0]} pages`;
       if (v.counts.includes(1) && /one|single|landing|1/i.test(t) && v.counts.length === 1) return "One-page site";
       const names = v.pageNames.map((n) => n.charAt(0).toUpperCase() + n.slice(1));
+      const range = /(\d+)\s*(?:-|–|to)\s*(\d+)\s*pages?/i.exec(t);
+      if (range) return `${range[1]}–${range[2]} pages${names.length ? `: ${names.join(", ")}` : ""}`;
       if (v.counts.length && names.length) return `${v.counts[0]} pages: ${names.join(", ")}`;
       if (v.counts.length) return `${v.counts[0]} pages`;
       if (names.length) {
         const list = v.pageNames.length > 1 ? `${v.pageNames.slice(0, -1).join(", ")} and ${v.pageNames[v.pageNames.length - 1]}` : v.pageNames[0];
+        if (polarity === "exclude") return `No ${list}`;
         if (/maybe|later|optional|if possible|baad me/i.test(t)) return list.charAt(0).toUpperCase() + list.slice(1);
         return `Shows the ${list}`;
       }
@@ -191,9 +205,12 @@ function statementFor(slot: SlotId, c: Clause, polarity: Polarity): string {
       if (/logo/i.test(t) && /have|ready|existing|already|hai/i.test(t)) return "Client already has a logo";
       return cleanClause(t);
     case "goal": {
+      if (GOAL_FIELD.test(t)) return cleanClause(t.replace(GOAL_FIELD, "").replace(/^./, (ch) => ch.toUpperCase()));
       // "We're opening a second outlet ... and need a modern website quickly" → keep the purpose part.
       const cut = t.replace(/\s*,?\s*(?:and\s+)?(?:so\s+)?(?:we|i)?\s*(?:need|want|are looking for|looking for|require)\s+(?:a|an|the)?\s*[\p{L}\s-]{0,30}?(?:website|web ?site|site)\b.*$/iu, "");
-      const tidy = cut.replace(/(?:\s*,|\s+(?:and|now|so|but|also))+\s*$/i, "");
+      // "Website for my clinic, budget under 1 lakh, need it within a month": the budget and date have their own decisions.
+      const first = cut.split(/,\s*(?=(?:budget|need it|needed|deadline|launch|by|within|in \d|\d+\s*(?:-|to)?\s*\d*\s*pages?|around|about|approx)\b)/i)[0];
+      const tidy = first.replace(/(?:\s*,|\s+(?:and|now|so|but|also))+\s*$/i, "");
       const words = tidy.trim().split(/\s+/).length;
       return withoutVague(cleanClause(words >= 4 && tidy.length < t.length ? tidy : t));
     }
@@ -207,12 +224,18 @@ interface SlotRule {
   test: (c: Clause) => boolean;
 }
 
+/** A form-style goal line: "Purpose: sell my paintings online", "Business: home bakery". */
+const GOAL_FIELD = /^\s*(?:purpose|goal|objective|aim|business|about (?:us|the business)|project goal)\s*[:\-–]\s*/i;
+
 const RULES: SlotRule[] = [
   {
     slot: "goal",
     test: (c) =>
+      GOAL_FIELD.test(c.text) ||
       (DELIVERABLE.test(c.text) || APP_GOAL.test(c.text)) &&
       (BUSINESS.test(c.text) || PURPOSE.test(c.text)) &&
+      // "4 pages - home, portfolio, pricing, contact" is a page list, not the goal.
+      !(extractValues(c.text).counts.length && extractValues(c.text).pageNames.length >= 2) &&
       // A design or "should have" line belongs to those decisions, not to the goal.
       !/(?<![\p{L}\p{M}])(?:should have|must have|design|look and feel|feel|colou?rs?|logo)(?![\p{L}\p{M}])/iu.test(c.text),
   },
@@ -248,7 +271,8 @@ const RULES: SlotRule[] = [
     },
   },
   { slot: "content", test: (c) => CONTENT_HINT.test(c.text) && CONTENT_OWNER.test(c.text) && !/logo/i.test(c.text) },
-  { slot: "design", test: (c) => DESIGN_HINT.test(c.text) && (/logo|brand|colou?r|theme|font|palette|figma|mockup/i.test(c.text) || extractValues(c.text).reference) },
+  // "our clothing brand" names the business, not a design decision; "brand colours" or "branding" do.
+  { slot: "design", test: (c) => DESIGN_HINT.test(c.text) && (/logo|branding|brand\s+(?:colou?rs?|guidelines?|identity|kit|book|style|fonts?)|colou?r|theme|font|palette|figma|mockup/i.test(c.text) || extractValues(c.text).reference) },
   { slot: "done", test: (c) => DONE_HINT.test(c.text) },
   { slot: "hosting", test: (c) => HOSTING_HINT.test(c.text) },
   { slot: "devices", test: (c) => DEVICES_HINT.test(c.text) && !APP_ONLY.test(c.text) },

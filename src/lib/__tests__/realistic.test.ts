@@ -127,3 +127,111 @@ describe("Round 3: known gaps closed", () => {
     expect(goal.quote).toMatch(/premium/);
   });
 });
+
+// Ten realistic requests run in rule-check mode on 17 Dec (the mode a judge sees when the AI is busy) exposed six mistakes.
+describe("rule-check mistakes found on 17 Dec, now fixed", () => {
+  const NOW17 = new Date("2026-12-17T10:00:00+05:30");
+  async function review(text: string) {
+    const a = await analyze(text, { now: NOW17 });
+    const r = computeReview(a.items, a.vague, { na: {} }, a.projects);
+    const slot = (id: string) => r.slots.find((s) => s.id === id)!;
+    return { a, slot, said: (id: string) => slot(id).items.map((i) => i.statement) };
+  }
+
+  test("'No blog needed' becomes 'No blog', never 'Shows the blog'", async () => {
+    const { said } = await review("Need website. No blog needed. 3 pages. ₹20,000. By 31 January 2027.");
+    expect(said("pages")).toContain("No blog");
+    expect(said("pages").join(" ")).not.toMatch(/Shows the blog/);
+  });
+
+  test("a page range stays a range and is asked about", async () => {
+    const { said, slot } = await review("Website for my clinic with 5-6 pages, budget ₹50,000, live by 20 February 2027.");
+    expect(said("pages")).toContain("5–6 pages");
+    expect(slot("pages").status).toBe("unclear");
+  });
+
+  test("a ceiling is 'up to', not 'about'", async () => {
+    expect((await review("Website for my boutique, 25k max, live by 10 January 2027.")).said("budget")).toContain("Budget: up to ₹25,000");
+    expect((await review("Website for my clinic, budget under 1 lakh.")).said("budget")).toContain("Budget: up to ₹1,00,000");
+    expect((await review("Website for my gym, budget around ₹40,000.")).said("budget")).toContain("Budget: about ₹40,000");
+  });
+
+  test("'within a month' stays a duration, not a date the client never wrote", async () => {
+    const { said } = await review("Website for my clinic, need it within a month.");
+    expect(said("deadline")).toContain("Needed within a month");
+    expect(said("deadline").join(" ")).not.toMatch(/January|February/);
+  });
+
+  test("'before Christmas' is a vague deadline, asked about", async () => {
+    const { slot, a } = await review("Website for my bakery with menu and contact pages. Need it live before Christmas.");
+    expect(a.vague.some((v) => /christmas/i.test(v.term))).toBe(true);
+    expect(slot("deadline").status).toBe("unclear");
+  });
+
+  test("a form-style request is read: 'Pages: 5' and 'Purpose: …'", async () => {
+    const { said, slot } = await review("Budget: 15k-20k\nPages: 5\nPurpose: sell my paintings online");
+    expect(said("pages")).toContain("5 pages");
+    expect(slot("goal").status).toBe("confirmed");
+    expect(said("goal")[0]).toBe("Sell my paintings online");
+  });
+
+  test("the goal statement leaves budget and dates to their own decisions", async () => {
+    const { said } = await review("Website for my clinic, budget under 1 lakh, need it within a month, 5-6 pages");
+    expect(said("goal")[0]).toBe("Website for my clinic");
+  });
+});
+
+test("the same fixes hold in Hinglish and Hindi statements", async () => {
+  const NOW17 = new Date("2026-12-17T10:00:00+05:30");
+  const a = await analyze("Mujhe apni dukaan ke liye website chahiye, budget 25,000 se zyada nahi, ek mahine mein chahiye, 5-6 pages", { now: NOW17 });
+  const st = a.items.map((i) => i.statement).join(" | ");
+  expect(st).toMatch(/Budget: ₹25,000 tak/);
+  expect(st).toMatch(/5–6 pages/);
+  expect(st).toMatch(/Chahiye: 1 mahine mein/);
+  const h = await analyze("हमें अपनी दुकान के लिए वेबसाइट चाहिए। बजट 30 हज़ार तक है।", { now: NOW17 });
+  expect(h.items.map((i) => i.statement).join(" | ")).toMatch(/बजट: ₹30,000 तक/);
+});
+
+describe("second round of real-world phrasing, 17 Dec", () => {
+  const NOW17 = new Date("2026-12-17T10:00:00+05:30");
+  async function review(text: string) {
+    const a = await analyze(text, { now: NOW17 });
+    const r = computeReview(a.items, a.vague, { na: {} }, a.projects);
+    const slot = (id: string) => r.slots.find((s) => s.id === id)!;
+    return { a, slot, said: (id: string) => slot(id).items.map((i) => i.statement) };
+  }
+
+  test("'No ecommerce' or 'we don't need an app' does not make it a store or an app", async () => {
+    expect((await review("Website for my photography studio, 4 pages. No ecommerce.")).a.projects).toEqual(["website"]);
+    expect((await review("We need a website for our NGO. We don't need an app right now.")).a.projects).toEqual(["website"]);
+    expect((await review("We need an ecommerce website for our saree shop.")).a.projects).toEqual(["store"]);
+  });
+
+  test("'by end of this month' is asked about, not turned into a date", async () => {
+    const { slot, said } = await review("Website for my studio, 4 pages, ₹50,000, by end of this month.");
+    expect(slot("deadline").status).toBe("unclear");
+    expect(said("deadline").join(" ")).not.toMatch(/December|January/);
+  });
+
+  test("a duration range stays a range", async () => {
+    expect((await review("Website for my tuition classes, ₹50,000, approx 3-4 weeks.")).said("deadline")).toContain("Needed in 3–4 weeks");
+  });
+
+  test("a page list with a pricing page is neither the goal nor the budget", async () => {
+    const { said } = await review("Website for my photography studio. 4 pages - home, portfolio, pricing, contact.");
+    expect(said("budget")).toEqual([]);
+    expect(said("goal")).toEqual(["Website for my photography studio"]);
+    expect(said("pages")[0]).toMatch(/^4 pages/);
+  });
+
+  test("'my clothing brand' is the business, not a design decision", async () => {
+    expect((await review("Need an ecommerce website for my clothing brand, budget 1.2 lakh.")).said("design")).toEqual([]);
+  });
+
+  test("one store clause settles products, payment and shipping, each with its own statement", async () => {
+    const { said } = await review("Need an ecommerce website for my clothing brand. Budget 1.2 lakh, around 200 products, razorpay payments, shipping all over india");
+    expect(said("products")).toContain("About 200 products");
+    expect(said("payments")).toContain("Payment by Razorpay");
+    expect(said("shipping")).toContain("Shipping across India");
+  });
+});

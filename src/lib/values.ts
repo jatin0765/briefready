@@ -9,7 +9,7 @@ const NUM_WORDS: Record<string, number> = {
 };
 const NUM = `(\\d+(?:\\.\\d+)?|${Object.keys(NUM_WORDS).join("|")})`;
 
-function toNumber(s: string): number {
+export function toNumber(s: string): number {
   const k = s.toLowerCase();
   if (k in NUM_WORDS) return NUM_WORDS[k];
   return Number(k.replace(/,/g, ""));
@@ -78,11 +78,24 @@ export function findAmounts(text: string): number[] {
 }
 
 /** Page or screen counts: "5 pages", "one-page site", "single page", "landing page". */
+/** "under 1 lakh", "25k max", "not more than ₹30,000", "25,000 se zyada nahi", "₹25,000 तक": a ceiling, not an estimate. */
+export const CEILING_RE =
+  /(?<![\p{L}\p{M}])(?:under|below|less than|max|maximum|up ?to|upto|not more than|no more than|within)(?![\p{L}\p{M}])|(?:se|say)\s+(?:zyada|jyada|kam)\s+(?:nahi|nahin|nhi)|से\s+(?:ज़्यादा|ज्यादा|अधिक)\s+(?:नहीं|नही)|तक/iu;
+
 export function findCounts(text: string): number[] {
   const out: number[] = [];
   const re = new RegExp(`(?<![\\p{L}\\p{N}\\p{M}])${NUM}\\s*-?\\s*(?:pages?|screens?|sections?|panno|pej)(?![\\p{L}\\p{M}])`, "giu");
   let m: RegExpExecArray | null;
   while ((m = re.exec(text))) out.push(toNumber(m[1]));
+  // "5-6 pages", "5 to 6 pages": both ends count, so the range is not lost.
+  const range = new RegExp(`(?<![\\p{L}\\p{N}\\p{M}])${NUM}\\s*(?:-|–|to)\\s*${NUM}\\s*(?:pages?|screens?)(?![\\p{L}\\p{M}])`, "iu").exec(text);
+  if (range) {
+    const lo = toNumber(range[1]);
+    if (!out.includes(lo)) out.unshift(lo);
+  }
+  // A form-style line: "Pages: 5"
+  const field = new RegExp(`(?<![\\p{L}\\p{M}])(?:no\\.? of )?(?:pages?|screens?)\\s*[:=]\\s*${NUM}(?![\\p{L}\\p{N}])`, "iu").exec(text);
+  if (field && !out.includes(toNumber(field[1]))) out.push(toNumber(field[1]));
   if (/(?<![\p{L}\p{M}])(?:landing page|single[- ]page|one[- ]pager)(?![\p{L}\p{M}])/iu.test(text) && !out.includes(1)) out.push(1);
   return out;
 }
@@ -92,7 +105,14 @@ export function findDurations(text: string): string[] {
     `(?<![\\p{L}\\p{N}\\p{M}])(?:within|in|under|next)?\\s*${NUM}\\s*(?:days?|weeks?|months?|din|hafte|hafton|mahine|mahino)(?![\\p{L}\\p{M}])`,
     "giu",
   );
-  return [...text.matchAll(re)].map((m) => m[0].trim());
+  // "3-4 weeks", "2 to 3 months": the whole range, not only its upper end.
+  const rangeRe = new RegExp(`(?<![\\p{L}\\p{N}\\p{M}])(?:within|in|under)?\\s*${NUM}\\s*(?:-|–|to)\\s*${NUM}\\s*(?:days?|weeks?|months?|din|hafte|mahine)(?![\\p{L}\\p{M}])`, "giu");
+  const ranges = [...text.matchAll(rangeRe)].map((m) => m[0].trim());
+  const found = [...ranges, ...[...text.matchAll(re)].map((m) => m[0].trim()).filter((d) => !ranges.some((r) => r.endsWith(d.replace(/^(?:within|in|under|next)\s+/i, ""))))];
+  // "within a month", "in a week", "ek mahine mein"
+  const one = /(?<![\p{L}\p{M}])(?:within|in|under)\s+(?:a|an|one)\s+(?:week|month|fortnight)(?![\p{L}\p{M}])/iu.exec(text);
+  if (one) found.push(one[0]);
+  return found;
 }
 
 export function findDates(text: string, ref: Date = new Date()): DateValue[] {
@@ -102,6 +122,10 @@ export function findDates(text: string, ref: Date = new Date()): DateValue[] {
     .filter((r) => !/^(?:today|now|tonight)$/i.test(r.text.trim()))
     // "next month" or "next week" names no day: it is a vague time, not a date (asked about as Unclear).
     .filter((r) => /\d/.test(r.text) || r.start.isCertain("day") || !/\b(?:next|this|coming|following)\b/i.test(r.text))
+    // "end of this month" names no day either: "this month" stays a vague word and the deadline is asked about.
+    .filter((r) => !/\b(?:this|next|coming|following)\s+(?:month|week)\b/i.test(r.text))
+    // "within a month" is a duration, kept as the client wrote it, not a date the client never named.
+    .filter((r) => !/^(?:within|in|under)\s+(?:a|an|one|\d+)\s+(?:days?|weeks?|months?|fortnight)$/i.test(r.text.trim()))
     // "next week" names a week, not a day: it stays a vague word (asked about), so it cannot confirm its own deadline.
     .filter((r) => !/^(?:by |before |within )?(?:the )?(?:next|this|coming|following) (?:week|month|weekend)$/i.test(r.text.trim()))
     // "in 3 weeks" is a duration, kept as said, not turned into a calendar date

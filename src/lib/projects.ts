@@ -58,7 +58,12 @@ const LANDING_RE = W("landing page|lead page|squeeze page|लैंडिंग 
 const WEBSITE_RE = W("website|web ?site|websites|site|web ?app|portal|portfolio|blog|वेबसाइट|साइट");
 
 /** Project types named in the client's text, in a fixed order. Website when nothing else is named. */
-export function detectTypes(text: string): ProjectType[] {
+/** "No ecommerce", "we don't need an app", "online store nahi chahiye": a type the client rules out is not detected. */
+const RULED_OUT =
+  /(?<![\p{L}\p{M}])(?:no|not|without|don'?t\s+(?:want|need)|do\s+not\s+(?:want|need))\s+(?:an?\s+|any\s+)?(?:e-?commerce|online\s+(?:store|shop|selling|sales|ordering)|cart|checkout|(?:mobile\s+)?apps?)(?![\p{L}\p{M}])|(?:e-?commerce|online\s+(?:store|shop)|(?:mobile\s+)?app)\s+(?:nahi|nahin|mat|नहीं)/giu;
+
+export function detectTypes(raw: string): ProjectType[] {
+  const text = raw.replace(RULED_OUT, " ");
   const out: ProjectType[] = [];
   const store = STORE_RE.test(text);
   const landing = !store && LANDING_RE.test(text);
@@ -174,7 +179,7 @@ const copy = (i: Item, slot: SlotId, tag: string): Item => ({
   ...i,
   id: `${i.id}-${tag}`,
   slot,
-  statement: slot === "platforms" ? platformStatement(i.quote) : cleanClause(i.quote),
+  statement: slot === "platforms" ? platformStatement(i.quote) : storeStatement(slot, i.quote) ?? cleanClause(i.quote),
 });
 
 /**
@@ -234,6 +239,33 @@ const TYPE_RULES: Record<Exclude<ProjectType, "website">, [SlotId, { test: (t: s
   landing: [["cta", CTA_RE]],
 };
 
+const PAY_METHODS = ["UPI", "card", "cash on delivery", "COD", "net banking", "Razorpay", "Paytm", "Google Pay", "PhonePe", "Stripe"];
+
+/**
+ * "Budget 1.2 lakh, around 200 products, razorpay payments, shipping all over india" settles three store decisions
+ * in one clause. Each decision gets its own short statement; the quote stays the whole clause. Null when there is
+ * nothing specific to say (the client's clause is then shown), and for Devanagari, where the clause itself reads best.
+ */
+function storeStatement(slot: SlotId, text: string): string | null {
+  if (/[\u0900-\u097F]/.test(text)) return null;
+  if (slot === "products") {
+    const m = /(?<![\p{L}\p{N}])(around|about|approx\.?|approximately|~|over|more than|up ?to)?\s*(\d[\d,]*)\s*\+?\s*(?:products|items|SKUs|designs)(?![\p{L}])/iu.exec(text);
+    if (!m) return null;
+    const lead = m[1] ? (/over|more than/i.test(m[1]) ? "Over " : /up ?to/i.test(m[1]) ? "Up to " : "About ") : "";
+    return `${lead}${m[2]} products`;
+  }
+  if (slot === "payments") {
+    if (EXCLUDE_RE.test(text)) return null;
+    const ms = PAY_METHODS.filter((p) => new RegExp(`(?<![\\p{L}])${p}(?![\\p{L}])`, "iu").test(text)).filter((p, _, all) => !(p === "COD" && all.includes("cash on delivery")));
+    return ms.length ? `Payment by ${ms.length > 1 ? `${ms.slice(0, -1).join(", ")} and ${ms[ms.length - 1]}` : ms[0]}` : null;
+  }
+  if (slot === "shipping") {
+    const m = /(?:ship(?:ping)?|deliver(?:y|ies)?|courier)\s+(?:all over|across|within|throughout|pan)\s+([\p{L} ]{2,30}?)(?=[,.;!]|$)/iu.exec(text);
+    return m ? `Shipping across ${m[1].trim().replace(/^india$/i, "India")}` : null;
+  }
+  return null;
+}
+
 /**
  * The rule check for the type's own decisions: a client sentence that names a platform, a log-in,
  * a store listing, products, payment, shipping, returns or the main action becomes a requirement,
@@ -251,7 +283,7 @@ export function typeRuleItems(text: string, ranges: [number, number][], types: P
         out.push({
           id: `t${c.start}-${slot}`,
           slot,
-          statement: slot === "platforms" ? platformStatement(c.text) : cleanClause(c.text),
+          statement: slot === "platforms" ? platformStatement(c.text) : storeStatement(slot, c.text) ?? cleanClause(c.text),
           quote: c.text,
           start: c.start,
           end: c.end,

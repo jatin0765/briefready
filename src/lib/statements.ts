@@ -11,7 +11,7 @@ import { formatINR } from "./format";
 import { hasDevanagari } from "./hindi";
 import { cleanClause } from "./rules";
 import type { Item } from "./types";
-import { extractValues } from "./values";
+import { extractValues, CEILING_RE, toNumber } from "./values";
 
 export type RequestLang = "en" | "hinglish" | "hi";
 
@@ -35,13 +35,13 @@ const MONTH = {
 
 const W = {
   hinglish: {
-    budget: "Budget", about: "lagbhag", live: "Live", by: "tak", noYear: "saal nahi bataya", needed: "Chahiye", within: "mein",
+    budget: "Budget", about: "lagbhag", upto: "tak", live: "Live", by: "tak", noYear: "saal nahi bataya", needed: "Chahiye", within: "mein",
     days: "din", weeks: "hafte", months: "mahine", pages: "pages", page: "Page", onePage: "Ek page ki site", blog: "Blog",
     and: "aur", noPayment: "Online payment nahi chahiye", payment: "Payment", pickup: "Order dukaan se pickup", delivered: "Order ki delivery customer tak",
     phones: "Phone pe achhe se chale", allDevices: "Phone, tablet aur computer, sab pe chale", languages: "Bhashayein", logo: "Logo pehle se hai", platforms: "Platforms",
   },
   hi: {
-    budget: "बजट", about: "लगभग", live: "लाइव", by: "तक", noYear: "साल नहीं बताया", needed: "चाहिए", within: "में",
+    budget: "बजट", about: "लगभग", upto: "तक", live: "लाइव", by: "तक", noYear: "साल नहीं बताया", needed: "चाहिए", within: "में",
     days: "दिन", weeks: "हफ़्ते", months: "महीने", pages: "पेज", page: "पेज", onePage: "एक पेज की साइट", blog: "ब्लॉग",
     and: "और", noPayment: "ऑनलाइन पेमेंट नहीं चाहिए", payment: "पेमेंट", pickup: "ऑर्डर दुकान से पिकअप", delivered: "ऑर्डर की डिलीवरी ग्राहक तक",
     phones: "फ़ोन पर अच्छे से चले", allDevices: "फ़ोन, टैबलेट और कंप्यूटर, सब पर चले", languages: "भाषाएँ", logo: "लोगो पहले से है", platforms: "प्लेटफ़ॉर्म",
@@ -71,6 +71,7 @@ export function statementIn(item: Item, lang: RequestLang, now?: Date): string |
   switch (item.slot) {
     case "budget":
       if (v.amounts.length >= 2) return `${w.budget}: ${formatINR(Math.min(...v.amounts))}–${formatINR(Math.max(...v.amounts))}`;
+      if (v.amounts.length === 1 && CEILING_RE.test(q)) return `${w.budget}: ${formatINR(v.amounts[0])} ${w.upto}`;
       if (v.amounts.length === 1) return `${w.budget}: ${w.about} ${formatINR(v.amounts[0])}`;
       return null;
     case "deadline": {
@@ -80,15 +81,18 @@ export function statementIn(item: Item, lang: RequestLang, now?: Date): string |
         const when = d.hasDay === false ? `${MONTH[lang][m - 1]}` : `${day} ${MONTH[lang][m - 1]}`;
         return d.hasYear ? `${w.live}: ${when} ${y} ${w.by}` : `${w.live}: ${when} ${w.by} (${w.noYear})`;
       }
-      const dur = v.durations.map((x) => /(\d+)\s*(day|din|week|hafte|hafton|month|mahine|mahino)/i.exec(x)).find(Boolean);
+      const dur = v.durations.map((x) => /(\d+|[a-z]+)\s*(day|din|week|hafte|hafton|month|mahine|mahino)/i.exec(x.replace(/^(?:within|in|under)\s+/i, ""))).find(Boolean);
       if (dur) {
         const unit = /day|din/i.test(dur[2]) ? w.days : /week|hafte|hafton/i.test(dur[2]) ? w.weeks : w.months;
-        return `${w.needed}: ${dur[1]} ${unit} ${w.within}`;
+        const k = /^(?:a|an)$/i.test(dur[1]) ? 1 : toNumber(dur[1].toLowerCase());
+        if (Number.isFinite(k) && k > 0) return `${w.needed}: ${k} ${unit} ${w.within}`;
       }
       return null;
     }
     case "pages": {
       const names = v.pageNames.map(cap);
+      const range = /(\d+)\s*(?:-|–|to)\s*(\d+)\s*(?:pages?|पेज)/i.exec(q);
+      if (range) return `${range[1]}–${range[2]} ${w.pages}`;
       if (v.counts.length && /blog|ब्लॉग/i.test(q)) return `${w.blog}, ${v.counts[0]} ${w.pages}`;
       if (v.counts.length === 1 && v.counts[0] === 1 && !names.length) return w.onePage;
       if (v.counts.length && names.length) return `${v.counts[0]} ${w.pages}: ${names.join(", ")}`;

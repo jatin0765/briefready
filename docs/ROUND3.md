@@ -77,6 +77,19 @@ Every sample run in the English and Hindi interface, on desktop and a 390 px pho
 ### 17 December, evening: choose the project type by hand
 - The project type next to the review title is now a menu. If the type detected from the client's words is wrong, the user picks the right one; the review runs again with that type's decisions, the choice is kept through replies and reloads, and it goes into the history of changes. The API takes `projects` and ignores unknown types. Four tests added (195 in total).
 
+### 17 December, night: real-world phrasing in the rule check
+The rule check is what a judge sees when every AI model is busy, so we ran 14 realistic requests through it and fixed what it got wrong (14 tests added, all three evaluation sets unchanged at 50, 48 and 98):
+- "No blog needed" was written into the brief as "Shows the blog". Now "No blog".
+- "No ecommerce" and "we don't need an app" made the request a store or an app. A type the client rules out is no longer detected.
+- "5-6 pages" became "6 pages" and "3-4 weeks" became "4 weeks". Ranges are kept, and a page range is asked about.
+- "25k max", "under 1 lakh", "25,000 se zyada nahi" and "30 हज़ार तक" were shown as "about". Now "up to" (and "tak" / "तक").
+- "within a month" and "by end of this month" became dates the client never wrote. Now a duration, or a vague word that is asked about.
+- "before Christmas", "before New Year", "before Holi", "before Eid" were not seen; they are now vague deadlines, like "before Diwali".
+- A form-style request ("Pages: 5", "Purpose: sell my paintings online") is read.
+- "My clothing brand" no longer settles Design; a "pricing" page no longer settles Budget; a page list is not the goal; the goal leaves the budget and dates out.
+- One store clause ("around 200 products, razorpay payments, shipping all over india") now gives "About 200 products", "Payment by Razorpay" and "Shipping across India" instead of the whole clause three times.
+- "ek mahine mein" is shown as "Needed in 1 month" (Hinglish "Chahiye: 1 mahine mein").
+
 ### Carried into Round 3 from the Round 2 PDF (page 11, "Also carried into Round 3")
 - **Edit history (done):** every change to a review is kept with its time in "History of changes": wording edits, removals and restores, confirmations, "not needed" and taking it back, requirements added from the client's words, and reply decisions. Kept across reloads; Hindi lines.
 - **Held-out evaluation (done in part):** 20 new requests labelled and committed before the first run (`f74777a`). First run 87/100 with 2 false Confirmed and 2 invented numbers; causes fixed with tests; now 98/100. Not done: a second labeller and run-to-run agreement with the AI (needs a second person and a paid key).
